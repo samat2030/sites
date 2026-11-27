@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>Морзе — световая связь</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b2940;--panel2:#243650;--text:#f5f7ff;--muted:#a9b8ce;--blue:#5794ff;--green:#38c98b;--red:#ff6574;--yellow:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at top,#1d3150 0%,var(--bg) 65%);color:var(--text);padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+.app{height:100%;height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;gap:10px;padding:10px 0}
+header{display:flex;align-items:center;justify-content:space-between;min-height:42px}
+.brand{font-size:21px;font-weight:900;letter-spacing:-.5px}.brand span{color:var(--yellow)}
+.status{font-size:12px;color:var(--muted);background:#ffffff10;border-radius:20px;padding:7px 10px}
+.tabs{display:flex;gap:8px;background:#ffffff0d;border-radius:16px;padding:5px}
+.tabs button{flex:1;border:0;border-radius:12px;padding:12px 8px;background:transparent;color:var(--muted);font-size:15px;font-weight:800}
+.tabs button.active{background:var(--blue);color:#071326}
+.panel{display:none;flex:1;min-height:0;gap:9px;flex-direction:column}
+.panel.active{display:flex}
+.card{background:var(--panel);border:1px solid #ffffff12;border-radius:17px;padding:12px}
+.caption{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px}
+textarea{display:block;width:100%;height:clamp(68px,13vh,112px);resize:none;border:0;outline:0;border-radius:12px;background:#0e1929;color:white;padding:12px;font:16px/1.4 system-ui}
+textarea::placeholder{color:#71839d}
+.action-row{display:flex;gap:8px}
+button{font:inherit;cursor:pointer}
+.action{border:0;border-radius:14px;padding:13px 10px;font-size:14px;font-weight:850;background:var(--panel2);color:white}
+.action.primary{background:var(--blue);color:#071326}
+.action.stop{background:#71313d;color:#fff}
+.action:disabled{opacity:.45}
+.action-row .action{flex:1}
+.code{min-height:52px;max-height:75px;overflow:auto;overflow-wrap:anywhere;background:#0e1929;border-radius:11px;padding:10px;font:16px/1.55 ui-monospace,monospace;color:#d9e6ff}
+.slider-card{display:flex;flex-direction:column;gap:8px}
+.slider-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);font-weight:700}
+.slider-head output{color:white;font-weight:900;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);height:24px;margin:0}
+.lamp-wrap{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center}
+.lamp{width:clamp(48px,9vh,76px);height:clamp(48px,9vh,76px);border-radius:50%;background:#26354a;border:4px solid #435875;box-shadow:inset 0 0 15px #0008;transition:.04s}
+.lamp.on{background:#fff;border-color:#fff;box-shadow:0 0 28px #fff,0 0 70px #8fc4ff}
+.helper{text-align:center;color:var(--muted);font-size:11px;line-height:1.35}
+.big-action{min-height:54px;font-size:17px}
+.camera{position:relative;flex:1;min-height:90px;max-height:31vh;background:#05090f;border-radius:17px;overflow:hidden;border:1px solid #ffffff20}
+video{width:100%;height:100%;object-fit:cover}
+.camera-tag{position:absolute;left:9px;top:9px;padding:7px 10px;border-radius:20px;background:#000a;font-size:11px}
+.target{position:absolute;inset:25%;border:2px dashed #ffffff80;border-radius:16px;pointer-events:none}
+.alphabet{display:flex;gap:7px}.alphabet button{flex:1;border:1px solid #ffffff20;border-radius:12px;padding:9px;background:#ffffff0b;color:var(--muted);font-size:13px;font-weight:800}.alphabet button.active{background:#d9e8ff;color:#10213a;border-color:#d9e8ff}
+.result{flex:1;min-height:55px;max-height:18vh;overflow:auto;background:#0e1929;border-radius:12px;padding:11px;font-size:18px;overflow-wrap:anywhere;line-height:1.4}
+.result.text{font-size:21px;font-weight:800}
+footer{text-align:center;color:#71839d;font-size:10px;padding:1px}
+@media(max-height:650px){.app{gap:6px;padding:5px 0}.brand{font-size:18px}.tabs button{padding:9px}.card{padding:9px}.action{padding:10px}.camera{max-height:25vh}.result{max-height:14vh}.lamp-wrap{min-height:38px}}
+@media(max-height:540px){.helper,footer{display:none}.camera{min-height:65px}.caption{margin-bottom:4px}.result{min-height:40px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="brand">🔦 <span>МОРЗЕ</span></div><div class="status" id="status">Готово к игре</div></header>
+<nav class="tabs">
+<button class="active" id="sendTab" type="button">📤 Отправить</button>
+<button id="receiveTab" type="button">📥 Принять</button>
+</nav>
+
+<section class="panel active" id="sendPanel">
+<div class="card">
+<div class="caption">✏️ ЧТО ХОЧЕШЬ СКАЗАТЬ?</div>
+<textarea id="message" maxlength="240" placeholder="Напиши сообщение здесь…"></textarea>
+</div>
+<div class="action-row">
+<button class="action primary" id="encodeBtn">✨ Перевести в Морзе</button>
+<button class="action" id="clearBtn">Очистить</button>
+</div>
+<div class="card">
+<div class="caption">🔤 СЕКРЕТНЫЙ СВЕТОВОЙ КОД</div>
+<div class="code" id="morseOutput">Тут появятся точки и тире</div>
+</div>
+<div class="card slider-card">
+<div class="slider-head"><span>🐢 Скорость вспышек</span><output id="speedValue">250 мс</output></div>
+<input id="speed" type="range" min="120" max="700" step="10" value="250">
+</div>
+<div class="lamp-wrap"><div class="lamp" id="lamp"></div></div>
+<div class="action-row">
+<button class="action primary big-action" id="startSend">🚀 Отправить вспышками</button>
+<button class="action stop" id="stopSend" disabled>Стоп</button>
+</div>
+<div class="helper" id="sendHint">Нужен телефон со вспышкой. Разреши доступ к камере.</div>
+</section>
+
+<section class="panel" id="receivePanel">
+<div class="camera">
+<video id="video" autoplay muted playsinline></video>
+<div class="camera-tag" id="cameraTag">📷 Камера выключена</div><div class="target"></div>
+</div>
+<div class="card slider-card">
+<div class="slider-head"><span>👀 Чувствительность камеры</span><output id="sensitivityValue">35%</output></div>
+<input id="sensitivity" type="range" min="8" max="90" value="35">
+</div>
+<div class="alphabet">
+<button type="button" id="langRu" class="active">🇷🇺 Русский</button>
+<button type="button" id="langEn">🇬🇧 English</button>
+</div>
+<div class="action-row">
+<button class="action primary big-action" id="startReceive">👂 Начать слушать свет</button>
+<button class="action stop" id="stopReceive" disabled>Стоп</button>
+</div>
+<div class="card">
+<div class="caption">🔠 ПОЙМАННЫЙ КОД</div><div class="result" id="receivedMorse">Ждём световой сигнал…</div>
+</div>
+<div class="card" style="flex:1;min-height:55px">
+<div class="caption">💬 СООБЩЕНИЕ</div><div class="result text" id="receivedText">Здесь появятся слова!</div>
+</div>
+<div class="helper" id="receiveHint">Наведи рамку камеры на вспышку второго телефона. Первые три точки настроят скорость автоматически.</div>
+</section>
+<footer>Точки • тире • световая связь</footer>
+</div>
+
+<script>
+const MORSE={
+A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",K:"-.-",L:".-..",M:"--",N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--..",
+А:".-",Б:"-...",В:".--",Г:"--.",Д:"-..",Е:".",Ё:".",Ж:"...-",З:"--..",И:"..",Й:".---",К:"-.-",Л:".-..",М:"--",Н:"-.",О:"---",П:".--.",Р:".-.",С:"...",Т:"-",У:"..-",Ф:"..-.",Х:"....",Ц:"-.-.",Ч:"---.",Ш:"----",Щ:"--.-",Ъ:"--.--",Ы:"-.--",Ь:"-..-",Э:"..-..",Ю:"..--",Я:".-.-",
+"0":"-----","1":".----","2":"..---","3":"...--","4":"....-","5":".....","6":"-....","7":"--...","8":"---..","9":"----.",
+".":".-.-.-",",":"--..--","?":"..--..","!":"-.-.--",":":"---...",";":"-.-.-.","-":"-....-","(":"-.--.",")":"-.--.-","/":"-..-.",'"':".-..-."
+};
+const RU={};
+const EN={};
+for(const [ch,code] of Object.entries(MORSE)){
+	if(/[А-ЯЁ]/.test(ch)&&!RU[code])RU[code]=ch;
+	else if(/[A-Z]/.test(ch)&&!EN[code])EN[code]=ch;
+	else if(/[0-9.,?!:;()\/"-]/.test(ch)&&!RU[code])RU[code]=ch;
+}
+const $=id=>document.getElementById(id);
+let morse="",sendStream=null,sendTrack=null,sendActive=false;
+let receiveStream=null,receiveActive=false,raf=0,gapTimer=0;
+let language="ru",baseline=0,baselineReady=false,lastSignal=false;
+let pulseStart=0,lastPulseEnd=0,unit=250,calibration=[],preCount=0,synced=false;
+let currentLetter="",currentWord="",fullCode="",fullText="",lastBrightness=0;
+
+function setStatus(s){$("status").textContent=s}
+function setMode(mode){
+	stopSend();stopReceive();
+	const sending=mode==="send";
+	$("sendPanel").classList.toggle("active",sending);
+	$("receivePanel").classList.toggle("active",!sending);
+	$("sendTab").classList.toggle("active",sending);
+	$("receiveTab").classList.toggle("active",!sending);
+	setStatus(sending?"Режим отправки":"Режим приёма");
+}
+$("sendTab").onclick=()=>setMode("send");
+$("receiveTab").onclick=()=>setMode("receive");
+$("speed").oninput=()=>{$("speedValue").textContent=$("speed").value+" мс"};
+$("sensitivity").oninput=()=>{$("sensitivityValue").textContent=$("sensitivity").value+"%"};
+$("langRu").onclick=()=>setLanguage("ru");
+$("langEn").onclick=()=>setLanguage("en");
+function setLanguage(lang){
+	language=lang;
+	$("langRu").classList.toggle("active",lang==="ru");
+	$("langEn").classList.toggle("active",lang==="en");
+	renderText();
+}
+function encode(){
+	const words=$("message").value.toUpperCase().trim().split(/\s+/).filter(Boolean);
+	morse=words.map(word=>[...word].map(ch=>MORSE[ch]||"").filter(Boolean).join(" ")).filter(Boolean).join(" / ");
+	$("morseOutput").textContent=morse||"Не нашёл знакомых символов";
+	return morse;
+}
+$("encodeBtn").onclick=encode;
+$("clearBtn").onclick=()=>{$("message").value="";morse="";$("morseOutput").textContent="Тут появятся точки и тире";stopSend()};
+function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+async function setLamp(on){
+	$("lamp").classList.toggle("on",on);
+	if(sendTrack)await sendTrack.applyConstraints({advanced:[{torch:on}]});
+}
+async function startSend(){
+	if(sendActive)return;
+	if(!morse&&!encode())return;
+	const speed=Number($("speed").value);
+	try{
+		if(!navigator.mediaDevices?.getUserMedia)throw Error("Открой страницу через HTTPS и разреши камеру.");
+		sendStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment"}});
+		sendTrack=sendStream.getVideoTracks()[0];
+		if(!sendTrack.getCapabilities?.().torch)throw Error("На этом телефоне браузер не умеет включать вспышку.");
+		sendActive=true;$("startSend").disabled=true;$("stopSend").disabled=false;setStatus("Отправляем!");
+		// Синхро-посылка: три точки. Приёмник измеряет по ним длительность точки.
+		for(let i=0;i<3;i++){if(!sendActive)return;await setLamp(true);await sleep(speed);await setLamp(false);await sleep(speed)}
+		await sleep(speed*5);
+		const words=morse.split(" / ");
+		for(let w=0;w<words.length&&sendActive;w++){
+			const letters=words[w].split(" ");
+			for(let l=0;l<letters.length&&sendActive;l++){
+				for(const symbol of letters[l]){
+					if(!sendActive)break;
+					await setLamp(true);await sleep(symbol==="."?speed:speed*3);await setLamp(false);await sleep(speed);
+				}
+				if(l<letters.length-1&&sendActive)await sleep(speed*2);
+			}
+			if(w<words.length-1&&sendActive)await sleep(speed*6);
+		}
+		if(sendActive){$("sendHint").textContent="Готово! Сообщение отправлено 🎉";stopSend()}
+	}catch(e){$("sendHint").textContent=e.message;stopSend()}
+}
+function stopSend(){
+	sendActive=false;$("lamp").classList.remove("on");$("startSend").disabled=false;$("stopSend").disabled=true;
+	if(sendTrack){sendTrack.stop();sendTrack=null}
+	if(sendStream){sendStream.getTracks().forEach(t=>t.stop());sendStream=null}
+}
+$("startSend").onclick=startSend;$("stopSend").onclick=stopSend;
+
+function resetReceiver(){
+	baseline=0;baselineReady=false;lastSignal=false;pulseStart=0;lastPulseEnd=0;
+	unit=250;calibration=[];preCount=0;synced=false;currentLetter="";currentWord="";fullCode="";fullText="";
+	$("receivedMorse").textContent="";$("receivedText").textContent="Ждём световой сигнал…";
+}
+async function startReceive(){
+	if(receiveActive)return;
+	try{
+		if(!navigator.mediaDevices?.getUserMedia)throw Error("Открой страницу через HTTPS и разреши камеру.");
+		receiveStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment",width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
+		$("video").srcObject=receiveStream;await $("video").play();
+		resetReceiver();receiveActive=true;$("startReceive").disabled=true;$("stopReceive").disabled=false;
+		$("cameraTag").textContent="📷 Камера работает";$("receiveHint").textContent="Наведи рамку на вспышку. Идёт автоматическая настройка…";setStatus("Ищем сигнал");
+		const canvas=document.createElement("canvas");canvas.width=64;canvas.height=48;
+		const ctx=canvas.getContext("2d",{willReadFrequently:true});
+		const scan=()=>{
+			if(!receiveActive)return;
+			if($("video").readyState>=2){
+				ctx.drawImage($("video"),0,0,64,48);
+				const pixels=ctx.getImageData(20,12,24,24).data;let sum=0;
+				for(let i=0;i<pixels.length;i+=4)sum+=pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;
+				const brightness=sum/(pixels.length/4);lastBrightness=brightness;
+				if(!baselineReady){baseline=brightness;baselineReady=true}
+				const threshold=baseline+Number($("sensitivity").value)*1.35;
+				const signal=brightness>threshold;
+				const now=performance.now();
+				if(!signal)baseline=baseline*.985+brightness*.015;
+				if(signal&&!lastSignal){pulseStart=now;onPulseStart(now)}
+				if(!signal&&lastSignal){const duration=now-pulseStart;onPulseEnd(duration,now)}
+				lastSignal=signal;
+				$("cameraTag").textContent=(synced?"🟢 Сигнал пойман":"🔎 Яркость "+Math.round(brightness));
+			}
+			raf=requestAnimationFrame(scan);
+		};
+		scan();gapTimer=setInterval(checkGap,40);
+	}catch(e){$("receiveHint").textContent=e.message;stopReceive()}
+}
+function onPulseStart(now){
+	if(lastPulseEnd){
+		const gap=now-lastPulseEnd;
+		if(!synced){
+			if(preCount>=3&&gap>=unit*4.5){synced=true;currentLetter="";currentWord="";fullCode="";fullText="";setStatus("Связь настроена");$("receiveHint").textContent="Супер! Читаю сообщение…"}
+		}else if(currentLetter){
+			if(gap>=unit*5){finishLetter();finishWord()}
+			else if(gap>=unit*2){finishLetter()}
+		}
+	}
+}
+function onPulseEnd(duration,now){
+	lastPulseEnd=now;
+	if(!synced){
+		if(duration>=unit*.45&&duration<=unit*1.7){
+			calibration.push(duration);if(calibration.length>5)calibration.shift();
+			unit=calibration.reduce((a,b)=>a+b,0)/calibration.length;
+			preCount++;
+			$("receiveHint").textContent="Настраиваюсь… "+Math.min(preCount,3)+"/3";
+		}else{preCount=0;calibration=[]}
+		return;
+	}
+	if(duration<unit*2)currentLetter+=".";
+	else currentLetter+="-";
+	renderCode();
+}
+function checkGap(){
+	if(!receiveActive||lastSignal||!lastPulseEnd)return;
+	const gap=performance.now()-lastPulseEnd;
+	if(!synced&&preCount>=3&&gap>=unit*4.5){
+		synced=true;setStatus("Связь настроена");$("receiveHint").textContent="Супер! Читаю сообщение…";return;
+	}
+	if(synced&&currentLetter){
+		if(gap>=unit*5){finishLetter();finishWord()}
+		else if(gap>=unit*2){finishLetter()}
+	}
+}
+function finishLetter(){
+	if(!currentLetter)return;
+	currentWord+=currentLetter+" ";currentLetter="";renderCode();
+}
+function finishWord(){
+	if(!currentWord)return;
+	fullCode+=currentWord.trim()+" / ";currentWord="";renderCode();
+}
+function renderCode(){
+	$("receivedMorse").textContent=(fullCode+currentWord+currentLetter).trim()||"Ждём сигнал…";
+	renderText();
+}
+function renderText(){
+	const reverse=language==="ru"?RU:EN;
+	const code=(fullCode+currentWord+currentLetter).trim();
+	const decoded=code.split(/\s+/).map(token=>token==="/ "||token==="/"? " ":reverse[token]||(/[0-9]/.test(token)?"�":"�")).join("");
+	$("receivedText").textContent=decoded.trim()||"Здесь появятся слова!";
+}
+function stopReceive(){
+	if(!receiveActive&&!receiveStream)return;
+	receiveActive=false;cancelAnimationFrame(raf);clearInterval(gapTimer);
+	if(currentLetter)finishLetter();if(currentWord)finishWord();
+	if(receiveStream){receiveStream.getTracks().forEach(t=>t.stop());receiveStream=null}
+	$("video").srcObject=null;$("startReceive").disabled=false;$("stopReceive").disabled=true;
+	$("cameraTag").textContent="📷 Камера выключена";$("receiveHint").textContent="Приём остановлен. Можно начать снова.";setStatus("Готово");
+	lastSignal=false;lastPulseEnd=0;
+}
+$("startReceive").onclick=startReceive;$("stopReceive").onclick=stopReceive;
+</script>
+</body>
+</html>
