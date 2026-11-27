@@ -83,7 +83,7 @@ footer{text-align:center;color:#71839d;font-size:10px;padding:1px}
 	<div class="action-row"><button class="action primary big-action" id="startReceive">👂 Начать слушать свет</button><button class="action stop" id="stopReceive" disabled>Стоп</button></div>
 	<div class="card"><div class="caption">🔠 ПОЙМАННЫЙ КОД</div><div class="result" id="receivedMorse">Ждём световой сигнал…</div></div>
 	<div class="card" style="flex:1;min-height:50px"><div class="caption">💬 СООБЩЕНИЕ</div><div class="result text" id="receivedText">Здесь появятся слова!</div></div>
-	<div class="helper" id="receiveHint">Наведи рамку на вспышку второго телефона. Первые три коротких сигнала настроят скорость автоматически.</div>
+	<div class="helper" id="receiveHint">Наведи рамку на источник света. Можно принимать обычную ручную азбуку Морзе — специальный стартовый сигнал не нужен.</div>
 </section>
 <footer>Точки • тире • световая связь</footer>
 </div>
@@ -105,8 +105,8 @@ const $=id=>document.getElementById(id);
 let morse="",sendStream=null,sendTrack=null,sendActive=false;
 let receiveStream=null,receiveActive=false,raf=0,gapTimer=0;
 let language="ru",baseline=0,lastSignal=false,pulseStart=0,lastPulseEnd=0;
-let unit=250,calibration=[],preCount=0,synced=false,wordGapAdded=false;
-let currentLetter="",decodedText="",morseText="",lastBrightness=0;
+let unit=250,pulseSamples=[],gapSamples=[],wordGapAdded=false;
+let currentLetter=[],decodedText="",morseText="",lastBrightness=0;
 
 function setStatus(value){$("status").textContent=value}
 function stopSend(){
@@ -122,7 +122,7 @@ function stopReceive(){
 	receiveActive=false;
 	cancelAnimationFrame(raf);
 	clearInterval(gapTimer);
-	if(currentLetter)finishLetter();
+	if(currentLetter.length)finishLetter();
 	if(receiveStream){receiveStream.getTracks().forEach(track=>track.stop());receiveStream=null}
 	$("video").srcObject=null;
 	$("startReceive").disabled=false;
@@ -178,12 +178,9 @@ async function startSend(){
 		if(!sendTrack.getCapabilities?.().torch)throw Error("Браузер этого телефона не поддерживает вспышку.");
 		sendActive=true;
 		$("startSend").disabled=true;$("stopSend").disabled=false;
-		$("sendHint").textContent="Сначала отправляю сигналы настройки, затем сообщение.";
+		$("sendHint").textContent="Передаю обычную азбуку Морзе.";
 		setStatus("Отправляем!");
-		// Три точки — начало передачи и автоматическая настройка приёмника.
-		for(let i=0;i<3&&sendActive;i++){await setLamp(true);await sleep(speed);await setLamp(false);await sleep(speed)}
-		if(!sendActive)return;
-		await sleep(speed*5);
+		// Передаём сразу обычный код Морзе — без специального сигнала синхронизации.
 		const words=morse.split(" / ");
 		for(let w=0;w<words.length&&sendActive;w++){
 			const letters=words[w].split(" ");
@@ -204,7 +201,7 @@ $("stopSend").onclick=stopSend;
 
 function resetReceiver(){
 	baseline=0;lastSignal=false;pulseStart=0;lastPulseEnd=0;
-	unit=250;calibration=[];preCount=0;synced=false;wordGapAdded=false;currentLetter="";decodedText="";morseText="";
+	unit=250;pulseSamples=[];gapSamples=[];wordGapAdded=false;currentLetter=[];decodedText="";morseText="";
 	$("receivedMorse").textContent="Ждём световой сигнал…";
 	$("receivedText").textContent="Здесь появятся слова!";
 }
@@ -212,7 +209,7 @@ async function startReceive(){
 	if(receiveActive)return;
 	try{
 		if(!navigator.mediaDevices?.getUserMedia)throw Error("Нужен HTTPS и доступ к камере.");
-		receiveStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment",width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
+		receiveStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment",width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}}});
 		$("video").srcObject=receiveStream;
 		await $("video").play();
 		resetReceiver();
@@ -232,60 +229,83 @@ async function startReceive(){
 				for(let i=0;i<data.length;i+=4)total+=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
 				const brightness=total/(data.length/4);lastBrightness=brightness;
 				if(!baseline)baseline=brightness;
-				const threshold=baseline+Number($("sensitivity").value)*1.35;
-				const signal=brightness>threshold;
+				const sensitivity=Number($("sensitivity").value);
+				const thresholdOn=baseline+sensitivity*1.35;
+				const thresholdOff=baseline+sensitivity*.8;
+				const signal=lastSignal?brightness>thresholdOff:brightness>thresholdOn;
 				const now=performance.now();
 				if(!signal)baseline=baseline*.985+brightness*.015;
 				if(signal&&!lastSignal){
-				if(synced&&lastPulseEnd&&now-lastPulseEnd>=unit*5&&!wordGapAdded)addWordGap();
+				if(lastPulseEnd){
+					const gap=now-lastPulseEnd;
+					if(gap>unit*.25&&gap<unit*10){gapSamples.push(gap);if(gapSamples.length>50)gapSamples.shift();updateUnit();}
+					if(gap>=unit*5&&!wordGapAdded){finishLetter();addWordGap();}
+				}
 				wordGapAdded=false;
 				pulseStart=now;
 			}
 				if(!signal&&lastSignal)onPulseEnd(now-pulseStart,now);
 				lastSignal=signal;
-				$("cameraTag").textContent=synced?"🟢 Сигнал пойман":"🔎 Ищу вспышки";
+				$("cameraTag").textContent="🔎 Записываю свет";
 			}
 			raf=requestAnimationFrame(scan);
 		};
 		scan();gapTimer=setInterval(checkGap,35);
 	}catch(error){$("receiveHint").textContent=error.message;stopReceive()}
 }
+function updateUnit(){
+	const pulses=pulseSamples.filter(value=>value>=45&&value<=5000);
+	const gaps=gapSamples.filter(value=>value>=35&&value<=10000);
+	if(!pulses.length)return;
+	const minPulse=Math.min(...pulses);
+	const maxPulse=Math.max(...pulses);
+	const avgPulse=pulses.reduce((sum,value)=>sum+value,0)/pulses.length;
+	const candidates=[minPulse,avgPulse,maxPulse/3,avgPulse/3];
+	if(gaps.length){
+		const minGap=Math.min(...gaps),maxGap=Math.max(...gaps);
+		const avgGap=gaps.reduce((sum,value)=>sum+value,0)/gaps.length;
+		candidates.push(minGap,avgGap/3,maxGap/7);
+	}
+	for(const value of pulses)candidates.push(value,value/3);
+	for(const value of gaps)candidates.push(value,value/3,value/7);
+	let best=unit,bestScore=Infinity;
+	for(const candidate of candidates){
+		if(!Number.isFinite(candidate)||candidate<55||candidate>2200)continue;
+		let pulseError=0;
+		for(const value of pulses)pulseError+=Math.min(Math.abs(value-candidate),Math.abs(value-candidate*3))/Math.max(value,candidate);
+		pulseError/=pulses.length;
+		let gapError=0;
+		if(gaps.length){
+			for(const value of gaps)gapError+=Math.min(Math.abs(value-candidate),Math.abs(value-candidate*3),Math.abs(value-candidate*7))/Math.max(value,candidate);
+			gapError/=gaps.length;
+		}
+		const score=pulseError*.65+gapError*.35+Math.abs(Math.log(candidate/unit))*.025;
+		if(score<bestScore){bestScore=score;best=candidate}
+	}
+	unit=unit*.65+best*.35;
+	$("receiveHint").textContent="Автонастройка: единица ≈ "+Math.round(unit)+" мс · min/avg/max вспышек: "+Math.round(minPulse)+" / "+Math.round(avgPulse)+" / "+Math.round(maxPulse)+" мс";
+}
 function onPulseEnd(duration,now){
 	lastPulseEnd=now;
-	if(!synced){
-		// Пreamble — ровно три коротких вспышки. Их средняя длина задаёт единицу времени.
-		if(duration>=90&&duration<=1200){
-			calibration.push(duration);
-			if(calibration.length>3)calibration.shift();
-			unit=calibration.reduce((a,b)=>a+b,0)/calibration.length;
-			preCount=calibration.length;
-			$("receiveHint").textContent="Настраиваюсь… "+preCount+"/3";
-		}else{calibration=[];preCount=0}
-		return;
-	}
-	currentLetter+=duration<unit*2?".":"-";
+	if(duration<45||duration>6000)return;
+	pulseSamples.push(duration);
+	if(pulseSamples.length>50)pulseSamples.shift();
+	updateUnit();
+	currentLetter.push(duration);
 	renderCode();
 }
 function checkGap(){
 	if(!receiveActive||lastSignal||!lastPulseEnd)return;
 	const gap=performance.now()-lastPulseEnd;
-	if(!synced&&preCount===3&&gap>=unit*4.3){
-		synced=true;
-		setStatus("Связь настроена");
-		$("receiveHint").textContent="Получилось! Теперь читаю сообщение ✨";
-		return;
-	}
-	if(synced){
-		if(currentLetter&&gap>=unit*2)finishLetter();
-		if(gap>=unit*5&&!wordGapAdded)addWordGap();
-	}
+	if(currentLetter.length&&gap>=unit*2)finishLetter();
+	if(gap>=unit*5&&!wordGapAdded)addWordGap();
 }
 function finishLetter(){
-	if(!currentLetter)return;
-	const code=currentLetter;
+	if(!currentLetter.length)return;
+	const code=currentLetter.map(duration=>duration<unit*2?".":"-").join("");
 	morseText+=(morseText?" ":"")+code;
 	decodedText+=(REVERSE[language][code]||"�");
-	currentLetter="";
+	currentLetter=[];
 	renderCode();
 }
 function addWordGap(){
@@ -296,7 +316,8 @@ function addWordGap(){
 	renderCode();
 }
 function renderCode(){
-	$("receivedMorse").textContent=(morseText+(currentLetter?(morseText?" ":"")+currentLetter:"")).trim()||"Ждём сигнал…";
+	const preview=currentLetter.map(duration=>duration<unit*2?".":"-").join("");
+	$("receivedMorse").textContent=(morseText+(preview?(morseText?" ":"")+preview:"")).trim()||"Ждём сигнал…";
 	renderText();
 }
 function renderText(){
