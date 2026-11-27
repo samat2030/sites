@@ -105,7 +105,7 @@ const $=id=>document.getElementById(id);
 let morse="",sendStream=null,sendTrack=null,sendActive=false;
 let receiveStream=null,receiveActive=false,raf=0,gapTimer=0;
 let language="ru",baseline=0,lastSignal=false,pulseStart=0,lastPulseEnd=0;
-let unit=250,calibration=[],preCount=0,synced=false;
+let unit=250,calibration=[],preCount=0,synced=false,wordGapAdded=false;
 let currentLetter="",decodedText="",morseText="",lastBrightness=0;
 
 function setStatus(value){$("status").textContent=value}
@@ -204,7 +204,7 @@ $("stopSend").onclick=stopSend;
 
 function resetReceiver(){
 	baseline=0;lastSignal=false;pulseStart=0;lastPulseEnd=0;
-	unit=250;calibration=[];preCount=0;synced=false;currentLetter="";decodedText="";morseText="";
+	unit=250;calibration=[];preCount=0;synced=false;wordGapAdded=false;currentLetter="";decodedText="";morseText="";
 	$("receivedMorse").textContent="Ждём световой сигнал…";
 	$("receivedText").textContent="Здесь появятся слова!";
 }
@@ -236,7 +236,11 @@ async function startReceive(){
 				const signal=brightness>threshold;
 				const now=performance.now();
 				if(!signal)baseline=baseline*.985+brightness*.015;
-				if(signal&&!lastSignal)pulseStart=now;
+				if(signal&&!lastSignal){
+				if(synced&&lastPulseEnd&&now-lastPulseEnd>=unit*5&&!wordGapAdded)addWordGap();
+				wordGapAdded=false;
+				pulseStart=now;
+			}
 				if(!signal&&lastSignal)onPulseEnd(now-pulseStart,now);
 				lastSignal=signal;
 				$("cameraTag").textContent=synced?"🟢 Сигнал пойман":"🔎 Ищу вспышки";
@@ -271,9 +275,9 @@ function checkGap(){
 		$("receiveHint").textContent="Получилось! Теперь читаю сообщение ✨";
 		return;
 	}
-	if(synced&&currentLetter){
-		if(gap>=unit*5){finishLetter();if(decodedText&&!decodedText.endsWith(" "))decodedText+=" ";morseText=morseText.trimEnd()+" / ";renderCode()}
-		else if(gap>=unit*2)finishLetter();
+	if(synced){
+		if(currentLetter&&gap>=unit*2)finishLetter();
+		if(gap>=unit*5&&!wordGapAdded)addWordGap();
 	}
 }
 function finishLetter(){
@@ -282,6 +286,13 @@ function finishLetter(){
 	morseText+=(morseText?" ":"")+code;
 	decodedText+=(REVERSE[language][code]||"�");
 	currentLetter="";
+	renderCode();
+}
+function addWordGap(){
+	if(!decodedText||decodedText.endsWith(" ")){wordGapAdded=true;return}
+	decodedText+=" ";
+	morseText=morseText.trimEnd()+" / ";
+	wordGapAdded=true;
 	renderCode();
 }
 function renderCode(){
