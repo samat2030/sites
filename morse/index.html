@@ -216,7 +216,7 @@ async function startReceive(){
 		receiveActive=true;
 		$("startReceive").disabled=true;$("stopReceive").disabled=false;
 		$("cameraTag").textContent="📷 Камера работает";
-		$("receiveHint").textContent="Жду три коротких сигнала для настройки…";
+		$("receiveHint").textContent="Слушаю свет. Можно передавать обычной азбукой Морзе — без стартового сигнала.";
 		setStatus("Ищем сигнал");
 		const canvas=document.createElement("canvas");canvas.width=64;canvas.height=48;
 		const ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -286,8 +286,8 @@ function updateUnit(){
 	$("receiveHint").textContent="Автонастройка: единица ≈ "+Math.round(unit)+" мс · min/avg/max вспышек: "+Math.round(minPulse)+" / "+Math.round(avgPulse)+" / "+Math.round(maxPulse)+" мс";
 }
 function onPulseEnd(duration,now){
-	lastPulseEnd=now;
 	if(duration<45||duration>6000)return;
+	lastPulseEnd=now;
 	pulseSamples.push(duration);
 	if(pulseSamples.length>50)pulseSamples.shift();
 	updateUnit();
