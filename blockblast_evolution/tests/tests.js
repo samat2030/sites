@@ -238,11 +238,12 @@ test("game loop makes multiple moves and requests a fresh observation each time"
 	assert(result.invalid_moves === 0);
 });
 
-test("initialized neural network can select a different remaining slot on a later turn", () => {
-	const model = create(rng(1));
-	const result = playGame(model, 12);
-	assert(result.moves >= 2, "network repeated a consumed slot after its first move");
-	assert(result.invalid_moves === 1 || result.reason === "game_over");
+test("neural network receives rotated slot masks but has no rotation output", () => {
+	const rotated = getRotations(SHAPES[4]).find(shape => shape.rotation === 90);
+	const input = observe(empty(), [rotated, SHAPE_VARIANTS[0], null]);
+	assert(input.length === 139);
+	const output = decode(forward(create(rng(1)), input));
+	equal(Object.keys(output).sort(), ["figure", "x", "y"]);
 });
 
 test("consumed slots have a distinct neural-network input marker", () => {
