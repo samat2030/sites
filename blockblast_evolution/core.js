@@ -280,10 +280,10 @@ export function mutate(model, strength, random = Math.random) {
 	return {
 		architecture: [...model.architecture],
 		weights: model.weights.map(values => Float32Array.from(values, value =>
-			value + (random() < 0.035 ? (random() * 2 - 1) * strength : 0)
+			value + (random() < 0.05 ? (random() * 2 - 1) * strength * 2.5 : 0)
 		)),
 		biases: model.biases.map(values => Float32Array.from(values, value =>
-			value + (random() < 0.035 ? (random() * 2 - 1) * strength : 0)
+			value + (random() < 0.05 ? (random() * 2 - 1) * strength * 2.5 : 0)
 		))
 	};
 }
@@ -292,7 +292,8 @@ export function breed(ranked, settings, random = Math.random) {
 	const count = settings.population;
 	const eliteCount = Math.max(1, Math.floor(count * settings.elite / 100));
 	const next = ranked.slice(0, eliteCount).map(item => item.model);
-	const parent = () => ranked[Math.floor(random() * Math.max(1, Math.ceil(ranked.length * 0.25)))].model;
+	const parentPool = Math.max(1, Math.ceil(ranked.length * 0.1));
+	const parent = () => ranked[Math.floor(random() * parentPool)].model;
 
 	while (next.length < eliteCount + Math.floor(count * 0.8)) {
 		next.push(mutate(parent(), settings.mutation, random));
@@ -306,13 +307,16 @@ export function calcFitness(results, penalty) {
 	const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
 	const best = Math.max(...scores);
 	const invalid = results.reduce((sum, result) => sum + result.invalid_moves, 0);
+	const moves = results.reduce((sum, result) => sum + (result.moves || 0), 0);
+	const lines = results.reduce((sum, result) => sum + (result.lines || 0), 0);
 
 	return {
 		average_score: average,
 		best_score: best,
-		fitness: 0.7 * average + 0.3 * best - invalid * penalty,
+		fitness: 0.7 * average + 0.3 * best + moves * 25 + lines * 5 - invalid * penalty,
 		invalid_moves: invalid,
-		lines: results.reduce((sum, result) => sum + result.lines, 0)
+		moves,
+		lines
 	};
 }
 
