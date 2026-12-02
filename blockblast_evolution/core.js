@@ -96,9 +96,7 @@ export function rng(seed) {
 export function deal(board, random) {
 	const free = board.flat().filter(value => !value).length;
 	const fill = 1 - free / 64;
-	const available = SHAPES.filter(shape => hasMove(board, shape));
-
-	if (!available.length) return [null, null, null];
+	const available = SHAPES;
 
 	const weights = available.map(shape => {
 		const sizeFactor = free > 48
