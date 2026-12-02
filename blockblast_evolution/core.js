@@ -266,7 +266,9 @@ export function calcFitness(results, penalty) {
 export async function evaluateSequential(items, evaluate, onProgress = () => {}) {
 	const results = [];
 	for (let index = 0; index < items.length; index++) {
-		results.push(await evaluate(items[index], index));
+		const result = await evaluate(items[index], index);
+		if (result?.cancelled) break;
+		results.push(result);
 		onProgress(index + 1, items.length);
 	}
 	return results;
