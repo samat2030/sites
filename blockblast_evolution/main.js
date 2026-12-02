@@ -601,7 +601,3 @@ init().then(() => {
 	$("state").textContent = "Ошибка загрузки: " + error.message;
 });
 
-
-if ("serviceWorker" in navigator) {
-	navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Офлайн-кеш недоступен:", error));
-}
