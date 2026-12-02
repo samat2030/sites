@@ -1,2 +1,41 @@
-import{empty,place,clear,gameOver,deal,rng,choose,calcFitness}from"./core.js";
-self.onmessage=({data:d})=>{try{const rs=[];for(let g=0;g<d.settings.games;g++){let b=empty(),r=rng((Number(d.settings.seed)||Date.now())+d.generation*1000003+d.id*97+g),ss=deal(b,r),score=0,combo=0,lines=0,moves=0,invalid_moves=0;for(let t=0;t<512;t++){if(ss.every(x=>!x))ss=deal(b,r);if(ss.every(x=>!x)||gameOver(b,ss))break;const m=choose(d.model,b,ss),s=ss[m.figure],n=place(b,s,m.x,m.y);if(!n){invalid_moves++;break}b=n;const c=clear(b),cnt=c.rows.length+c.cols.length;b=c.board;combo=cnt?combo+1:0;score+=s.cells.length+cnt*10+(cnt?Math.max(0,combo-1)*5:0)+(c.full?20:0);lines+=cnt;moves++;ss[m.figure]=null;if(d.id===0)self.postMessage({type:"state",id:d.id,game:g+1,state:{board:b,shapes:ss,score,combo,turn:t+1,cleared:cnt>0}});if(ss.every(x=>!x))ss=deal(b,r);if(ss.every(x=>!x)||gameOver(b,ss))break}rs.push({score,lines,moves,invalid_moves})}self.postMessage({type:"done",id:d.id,results:rs,metrics:calcFitness(rs,d.settings.penalty)})}catch(e){self.postMessage({type:"error",message:e.message})}};
+import { playGame, calcFitness } from "./core.js";
+
+self.onmessage = ({ data }) => {
+	try {
+		const results = [];
+		const seedBase = data.settings.seed === "" || data.settings.seed == null
+			? Date.now()
+			: Number(data.settings.seed);
+
+		for (let game = 0; game < data.settings.games; game++) {
+			const seed = seedBase +
+				data.generation * 1000003 +
+				data.id * 97 +
+				game;
+
+			const result = playGame(data.model, seed, state => {
+				self.postMessage({
+					type: "state",
+					id: data.id,
+					game: game + 1,
+					state
+				});
+			});
+
+			results.push(result);
+		}
+
+		self.postMessage({
+			type: "done",
+			id: data.id,
+			results,
+			metrics: calcFitness(results, data.settings.penalty)
+		});
+	} catch (error) {
+		self.postMessage({
+			type: "error",
+			id: data.id,
+			message: error.message
+		});
+	}
+};
