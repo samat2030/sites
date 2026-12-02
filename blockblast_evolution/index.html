@@ -99,21 +99,24 @@
 		const detail = document.getElementById("boot-detail");
 		const progress = document.getElementById("boot-progress");
 		const loader = document.getElementById("boot-loader");
-		let latest = { loaded: 0, total: 5 };
+		const TOTAL_FILES = 6;
+		let latest = { loaded: 0, total: TOTAL_FILES };
 
 		const update = data => {
 			latest = data;
-			const percent = Math.round((data.loaded / data.total) * 100);
+			const total = data.total || TOTAL_FILES;
+			const percent = Math.max(0, Math.min(100, Math.round((data.loaded / total) * 100)));
 			progress.style.width = percent + "%";
 			detail.textContent = data.file
-				? data.loaded + " / " + data.total + " · " + data.file
-				: data.loaded + " / " + data.total + " файлов";
+				? data.loaded + " / " + total + " · " + data.file
+				: data.loaded + " / " + total + " файлов";
 		};
 
 		const fail = error => {
-			status.textContent = "Не удалось подготовить офлайн-режим";
+			status.textContent = "Не удалось запустить приложение";
 			detail.textContent = error && error.message ? error.message : "Проверь подключение и обнови страницу.";
 			progress.style.background = "#b00020";
+			if (loader.querySelector(".boot-retry")) return;
 			const retry = document.createElement("button");
 			retry.textContent = "Повторить";
 			retry.className = "boot-retry";
@@ -130,13 +133,31 @@
 			if (event.data?.type === "PRECACHE_PROGRESS") update(event.data);
 		});
 
+		const waitForController = () => new Promise((resolve, reject) => {
+			if (navigator.serviceWorker.controller) {
+				resolve(navigator.serviceWorker.controller);
+				return;
+			}
+			const timeout = setTimeout(() => {
+				navigator.serviceWorker.removeEventListener("controllerchange", changed);
+				reject(new Error("Service Worker установлен, но не получил управление страницей. Обнови страницу или проверь настройки браузера."));
+			}, 15000);
+			const changed = () => {
+				if (!navigator.serviceWorker.controller) return;
+				clearTimeout(timeout);
+				navigator.serviceWorker.removeEventListener("controllerchange", changed);
+				resolve(navigator.serviceWorker.controller);
+			};
+			navigator.serviceWorker.addEventListener("controllerchange", changed);
+		});
+
 		(async () => {
 			status.textContent = "Скачиваем приложение и JavaScript-файлы…";
 			const previousController = navigator.serviceWorker.controller;
 			const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
-			const installing = registration.installing;
 
-			if (installing) {
+			if (registration.installing) {
+				const installing = registration.installing;
 				await new Promise((resolve, reject) => {
 					const checkState = () => {
 						if (installing.state === "activated") {
@@ -144,7 +165,7 @@
 							resolve();
 						} else if (installing.state === "redundant") {
 							installing.removeEventListener("statechange", checkState);
-							reject(new Error("Не удалось установить офлайн-кеш."));
+							reject(new Error("Не удалось установить офлайн-кеш. Проверь подключение."));
 						}
 					};
 					installing.addEventListener("statechange", checkState);
@@ -153,44 +174,34 @@
 			}
 
 			await navigator.serviceWorker.ready;
-			if (previousController && registration.active && registration.active !== previousController) {
-				if (navigator.serviceWorker.controller !== registration.active) {
-					await new Promise(resolve => {
-						const finish = () => resolve();
-						navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
-						setTimeout(finish, 2000);
-					});
-				}
+			const controller = await waitForController();
+			if (controller !== previousController) {
+				status.textContent = "Офлайн-режим подключён. Перезапуск…";
 				location.reload();
 				return;
 			}
 
-			if (!navigator.serviceWorker.controller) {
-				status.textContent = "Подключаем офлайн-режим…";
-				await new Promise(resolve => {
-					const finish = () => resolve();
-					navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
-					setTimeout(finish, 2000);
-				});
-				location.reload();
-				return;
-			}
-
-			status.textContent = "Проверяем локальные файлы…";
-			update({ ...latest, loaded: 5, total: 5 });
-			await import("./main.js");
-			await new Promise((resolve, reject) => {
+			status.textContent = "Загружаем игровые модули…";
+			const appReady = new Promise((resolve, reject) => {
 				const ready = () => { cleanup(); resolve(); };
 				const failed = event => { cleanup(); reject(new Error(event.detail || "Ошибка запуска приложения.")); };
+				const timeout = setTimeout(() => {
+					cleanup();
+					reject(new Error("Приложение не завершило инициализацию за 30 секунд."));
+				}, 30000);
 				const cleanup = () => {
+					clearTimeout(timeout);
 					window.removeEventListener("bbea:ready", ready);
 					window.removeEventListener("bbea:error", failed);
 				};
 				window.addEventListener("bbea:ready", ready, { once: true });
 				window.addEventListener("bbea:error", failed, { once: true });
 			});
+			await import("./main.js");
+			await appReady;
+
 			status.textContent = "Офлайн-версия готова";
-			progress.style.width = "100%";
+			update({ loaded: TOTAL_FILES, total: TOTAL_FILES, file: "Готово" });
 			document.body.classList.remove("booting");
 			loader.remove();
 		})().catch(fail);
