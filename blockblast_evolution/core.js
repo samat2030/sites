@@ -77,7 +77,7 @@ export function observe(board, shapes) {
 			? Array.from({ length: 25 }, (_, index) =>
 				shape.cells.some(([y, x]) => y * 5 + x === index) ? 1 : 0
 			)
-			: Array(25).fill(0)
+			: Array(25).fill(-8)
 		)
 	];
 }
