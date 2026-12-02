@@ -285,7 +285,7 @@ async function train() {
 
 			const results = await evaluateSequential(
 				tasks,
-				task => runWorkerTask(task),
+				task => running ? runWorkerTask(task) : Promise.resolve({ cancelled: true }),
 				(done, total) => {
 					$("progress").value = done / total * 100;
 					$("progress-text").textContent = "Поколение " + gen + " · " + done + "/" + total;
