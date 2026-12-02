@@ -299,6 +299,13 @@ test("invalid move receives a large negative fitness penalty", () => {
 	assert(fitness.average_score === 17.5);
 });
 
+test("fitness explicitly rewards surviving for more moves", () => {
+	const short = calcFitness([{ score: 10, moves: 1, lines: 0, invalid_moves: 1 }], 10000);
+	const long = calcFitness([{ score: 10, moves: 3, lines: 0, invalid_moves: 1 }], 10000);
+	assert(long.fitness > short.fitness);
+	assert(long.moves === 3);
+});
+
 test("mutation changes weights and biases", () => {
 	const model = create(() => 0.5);
 	const changed = mutate(model, 0.1, () => 0);
