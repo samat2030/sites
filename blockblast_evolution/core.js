@@ -35,10 +35,30 @@ export function rotateShape(shape, degrees = 0) {
 	return { ...shape, rotation: degrees, cells };
 }
 
-export const getRotations = shape =>
-	[0, 90, 180, 270].map(degrees => rotateShape(shape, degrees));
+export function getRotations(shape) {
+	const variants = [];
+	const seen = new Set();
 
-export function canPlaceExact(board, shape, x, y) {
+	for (const degrees of [0, 90, 180, 270]) {
+		const rotated = rotateShape(shape, degrees);
+		const key = JSON.stringify(rotated.cells);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		variants.push(rotated);
+	}
+
+	return variants;
+}
+
+export const SHAPE_VARIANTS = SHAPES.flatMap(shape =>
+	getRotations(shape).map(variant => ({
+		...variant,
+		sourceId: shape.id,
+		variantId: shape.id + "_" + variant.rotation
+	}))
+);
+
+export function canPlace(board, shape, x, y) {
 	return !!shape &&
 		Number.isInteger(x) &&
 		Number.isInteger(y) &&
@@ -51,21 +71,19 @@ export function canPlaceExact(board, shape, x, y) {
 		);
 }
 
-export function canPlace(board, shape, x, y) {
-	return !!shape && getRotations(shape).some(rotated =>
-		canPlaceExact(board, rotated, x, y)
-	);
-}
+export const canPlaceExact = canPlace;
 
 export function resolvePlacement(board, shape, x, y) {
-	for (const rotated of getRotations(shape)) {
-		if (!canPlaceExact(board, rotated, x, y)) continue;
+	if (!canPlace(board, shape, x, y)) return null;
 
-		const next = board.map(row => row.slice());
-		for (const [dy, dx] of rotated.cells) next[y + dy][x + dx] = 1;
-		return { board: next, shape: rotated, rotation: rotated.rotation };
-	}
-	return null;
+	const next = board.map(row => row.slice());
+	for (const [dy, dx] of shape.cells) next[y + dy][x + dx] = 1;
+
+	return {
+		board: next,
+		shape,
+		rotation: shape.rotation ?? 0
+	};
 }
 
 export function place(board, shape, x, y) {
@@ -133,25 +151,26 @@ export function rng(seed) {
 export function deal(board, random) {
 	const free = board.flat().filter(value => !value).length;
 	const fill = 1 - free / 64;
-	const available = SHAPES;
-
-	const weights = available.map(shape => {
+	const weights = SHAPE_VARIANTS.map(variant => {
+		const source = SHAPES.find(shape => shape.id === variant.sourceId);
+		const rotationCount = getRotations(source).length;
 		const sizeFactor = free > 48
-			? (shape.cells.length >= 3 ? 1.8 : 0.4)
+			? (source.cells.length >= 3 ? 1.8 : 0.4)
 			: free > 28
 				? 1
-				: shape.cells.length <= 3 ? 1.3 : 0.8;
-		return shape.rate * sizeFactor * Math.max(0.15, 1 - fill * 0.45);
+				: source.cells.length <= 3 ? 1.3 : 0.8;
+		return source.rate * sizeFactor *
+			Math.max(0.15, 1 - fill * 0.45) / rotationCount;
 	});
 
 	const total = weights.reduce((sum, weight) => sum + weight, 0);
 	return Array.from({ length: 3 }, () => {
 		let pick = random() * total;
-		for (let index = 0; index < available.length; index++) {
+		for (let index = 0; index < SHAPE_VARIANTS.length; index++) {
 			pick -= weights[index];
-			if (pick <= 0) return available[index];
+			if (pick <= 0) return SHAPE_VARIANTS[index];
 		}
-		return available[available.length - 1];
+		return SHAPE_VARIANTS[SHAPE_VARIANTS.length - 1];
 	});
 }
 
