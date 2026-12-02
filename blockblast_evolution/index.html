@@ -34,14 +34,30 @@
 				<article class="panel">
 					<div class="panel-heading"><div><p class="eyebrow">ПРОИЗВОДИТЕЛЬНОСТЬ</p><h3>Ресурсы обучения</h3></div><span class="panel-icon">⚡</span></div>
 					<label class="range-row"><span><b>Параллельные модели</b><output id="workers-value">1</output></span><input id="workers" type="range" min="1" max="1" step="1" value="1" disabled><small>Временно закреплено: одна модель за раз.</small></label>
-					<label class="range-row"><span><b>Размер популяции</b><output id="population-value">10</output></span><input id="population" type="range" min="10" max="10" step="1" value="10" disabled><small>Временно закреплено: 10 моделей в поколении.</small></label>
-					<label class="range-row"><span><b>Партий на модель</b><output id="games-value">4</output></span><input id="games" type="range" min="1" max="20" step="1" value="4"><small>Количество игровых попыток для оценки каждой модели.</small></label>
+					<label class="range-row"><span><b>Размер популяции</b><output id="population-value">8</output></span><select id="population" class="text-input population-select">
+						<option value="1">1 модель</option><option value="2">2 модели</option><option value="4">4 модели</option>
+						<option value="8" selected>8 моделей</option><option value="16">16 моделей</option>
+						<option value="32">32 модели</option><option value="64">64 модели</option>
+						<option value="128">128 моделей</option><option value="256">256 моделей</option>
+						<option value="512">512 моделей</option><option value="1024">1024 модели</option>
+						<option value="2048">2048 моделей</option><option value="4096">4096 моделей</option>
+					</select><small>От 1 до 4096 моделей. Оценка идёт строго по одной модели за раз.</small></label>
 				</article>
 				<article class="panel">
 					<div class="panel-heading"><div><p class="eyebrow">ЭВОЛЮЦИЯ</p><h3>Поведение ИИ</h3></div><span class="panel-icon">🧬</span></div>
 					<label class="range-row"><span><b>Сила мутации</b><output id="mutation-value">0.05</output></span><input id="mutation" type="range" min="0.01" max="0.20" step="0.01" value="0.05"><small>Насколько сильно изменяются веса нейросетей.</small></label>
 					<label class="range-row"><span><b>Элитизм</b><output id="elite-value">10%</output></span><input id="elite" type="range" min="2" max="30" step="1" value="10"><small>Доля лучших моделей, которые сохраняются без изменений.</small></label>
 					<label class="range-row"><span><b>Начальное зерно</b><input id="seed" class="text-input" type="number" placeholder="Случайное"></span><small>Одинаковое число позволяет повторить последовательность фигур.</small></label>
+				</article>
+				<article class="panel">
+					<div class="panel-heading"><div><p class="eyebrow">УПРАВЛЕНИЕ ВЕСАМИ</p><h3>Модель нейросети</h3></div><span class="panel-icon">⇄</span></div>
+					<div class="model-actions">
+						<button id="import-model" class="btn btn-small">Импорт модели</button>
+						<button id="export-model" class="btn btn-small">Экспорт модели</button>
+						<button id="reset-model" class="btn btn-small btn-danger">Сбросить веса</button>
+					</div>
+					<input id="model-file" type="file" accept="application/json,.json" hidden>
+					<p class="fine-print">Импортированная модель станет основой нового поколения. Экспорт сохраняет веса в JSON. Сброс удаляет сохранённые веса, но оставляет историю поколений.</p>
 				</article>
 				<article class="panel hardware-panel">
 					<div class="panel-heading"><div><p class="eyebrow">АВТОАНАЛИЗ УСТРОЙСТВА</p><h3>Рекомендации для твоего железа</h3></div><span class="panel-icon">✦</span></div>
