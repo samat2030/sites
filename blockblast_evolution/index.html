@@ -7,16 +7,7 @@
 	<title>Block Blast Evolution Arena</title>
 	<link rel="stylesheet" href="style.css">
 </head>
-<body class="booting">
-	<div id="boot-loader" role="status" aria-live="polite">
-		<div class="boot-card">
-			<div class="boot-logo">B<span>+</span></div>
-			<h1>BLOCK BLAST<br>EVOLUTION ARENA</h1>
-			<p id="boot-status">Подготовка офлайн-версии…</p>
-			<div class="boot-track"><div id="boot-progress"></div></div>
-			<small id="boot-detail">Ожидание загрузки файлов</small>
-		</div>
-	</div>
+<body>
 	<main class="app">
 		<section id="home" class="screen home-screen">
 			<div class="topline"><span class="brand-mark">B<span>+</span></span><span class="eyebrow">NEURAL GAME ARENA</span></div>
@@ -30,7 +21,7 @@
 					<p class="subtitle">Смотри, как искусственный интеллект<br class="desktop-only"> учится собирать идеальные комбинации.</p>
 				</div>
 				<div class="home-actions">
-					<button id="start" class="btn btn-primary"><span>▶</span> Начать игру</button>
+					<button id="start" class="btn btn-primary" disabled><span>▶</span> Начать игру</button>
 					<button id="open-settings" class="btn btn-secondary"><span>⚙</span> Настройки</button>
 				</div>
 			</div>
@@ -93,119 +84,6 @@
 		</section>
 	</main>
 	<div id="confirm-overlay" class="overlay hidden"><div class="confirm-card"><div class="confirm-icon">Ⅱ</div><h3>Прервать обучение?</h3><p>Текущая партия остановится. Лучшие модели и результаты поколений останутся сохранены.</p><div class="confirm-actions"><button id="continue-game" class="btn btn-secondary">Продолжить</button><button id="confirm-stop" class="btn btn-danger">Прервать</button></div></div></div>
-	<script>
-	(() => {
-		const status = document.getElementById("boot-status");
-		const detail = document.getElementById("boot-detail");
-		const progress = document.getElementById("boot-progress");
-		const loader = document.getElementById("boot-loader");
-		const TOTAL_FILES = 6;
-		let latest = { loaded: 0, total: TOTAL_FILES };
-
-		const update = data => {
-			latest = data;
-			const total = data.total || TOTAL_FILES;
-			const percent = Math.max(0, Math.min(100, Math.round((data.loaded / total) * 100)));
-			progress.style.width = percent + "%";
-			detail.textContent = data.file
-				? data.loaded + " / " + total + " · " + data.file
-				: data.loaded + " / " + total + " файлов";
-		};
-
-		const fail = error => {
-			status.textContent = "Не удалось запустить приложение";
-			detail.textContent = error && error.message ? error.message : "Проверь подключение и обнови страницу.";
-			progress.style.background = "#b00020";
-			if (loader.querySelector(".boot-retry")) return;
-			const retry = document.createElement("button");
-			retry.textContent = "Повторить";
-			retry.className = "boot-retry";
-			retry.onclick = () => location.reload();
-			loader.querySelector(".boot-card").append(retry);
-		};
-
-		if (!("serviceWorker" in navigator)) {
-			fail(new Error("Этот браузер не поддерживает Service Worker."));
-			return;
-		}
-
-		navigator.serviceWorker.addEventListener("message", event => {
-			if (event.data?.type === "PRECACHE_PROGRESS") update(event.data);
-		});
-
-		const waitForController = () => new Promise((resolve, reject) => {
-			if (navigator.serviceWorker.controller) {
-				resolve(navigator.serviceWorker.controller);
-				return;
-			}
-			const timeout = setTimeout(() => {
-				navigator.serviceWorker.removeEventListener("controllerchange", changed);
-				reject(new Error("Service Worker установлен, но не получил управление страницей. Обнови страницу или проверь настройки браузера."));
-			}, 15000);
-			const changed = () => {
-				if (!navigator.serviceWorker.controller) return;
-				clearTimeout(timeout);
-				navigator.serviceWorker.removeEventListener("controllerchange", changed);
-				resolve(navigator.serviceWorker.controller);
-			};
-			navigator.serviceWorker.addEventListener("controllerchange", changed);
-		});
-
-		(async () => {
-			status.textContent = "Скачиваем приложение и JavaScript-файлы…";
-			const previousController = navigator.serviceWorker.controller;
-			const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
-
-			if (registration.installing) {
-				const installing = registration.installing;
-				await new Promise((resolve, reject) => {
-					const checkState = () => {
-						if (installing.state === "activated") {
-							installing.removeEventListener("statechange", checkState);
-							resolve();
-						} else if (installing.state === "redundant") {
-							installing.removeEventListener("statechange", checkState);
-							reject(new Error("Не удалось установить офлайн-кеш. Проверь подключение."));
-						}
-					};
-					installing.addEventListener("statechange", checkState);
-					checkState();
-				});
-			}
-
-			await navigator.serviceWorker.ready;
-			const controller = await waitForController();
-			if (controller !== previousController) {
-				status.textContent = "Офлайн-режим подключён. Перезапуск…";
-				location.reload();
-				return;
-			}
-
-			status.textContent = "Загружаем игровые модули…";
-			const appReady = new Promise((resolve, reject) => {
-				const ready = () => { cleanup(); resolve(); };
-				const failed = event => { cleanup(); reject(new Error(event.detail || "Ошибка запуска приложения.")); };
-				const timeout = setTimeout(() => {
-					cleanup();
-					reject(new Error("Приложение не завершило инициализацию за 30 секунд."));
-				}, 30000);
-				const cleanup = () => {
-					clearTimeout(timeout);
-					window.removeEventListener("bbea:ready", ready);
-					window.removeEventListener("bbea:error", failed);
-				};
-				window.addEventListener("bbea:ready", ready, { once: true });
-				window.addEventListener("bbea:error", failed, { once: true });
-			});
-			await import("./main.js");
-			await appReady;
-
-			status.textContent = "Офлайн-версия готова";
-			update({ loaded: TOTAL_FILES, total: TOTAL_FILES, file: "Готово" });
-			document.body.classList.remove("booting");
-			loader.remove();
-		})().catch(fail);
-	})();
-	</script>
+	<script type="module" src="./main.js"></script>
 </body>
 </html>
