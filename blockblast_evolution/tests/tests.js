@@ -65,21 +65,22 @@ test("the preset remains exactly twelve unchanged source figures", () => {
 });
 
 test("rotation variants are generated before reaching the three slots", () => {
-	assert(SHAPE_VARIANTS.length > 12);
+	assert(SHAPE_VARIANTS.length === 42);
 	assert(SHAPE_VARIANTS.every(variant => SHAPES.some(shape => shape.id === variant.sourceId)));
-	assert(SHAPE_VARIANTS.some(variant => variant.rotation === 90));
-	assert(SHAPE_VARIANTS.some(variant => variant.rotation === 180));
-	assert(SHAPE_VARIANTS.some(variant => variant.rotation === 270));
-	assert(getRotations(SHAPES[1]).length === 1, "2x2 square must not have duplicate rotations");
-	assert(getRotations(SHAPES[7]).length === 1, "3x3 square must not have duplicate rotations");
+	for (const shape of SHAPES) {
+		const rotations = getRotations(shape);
+		if (shape.id === "square_2" || shape.id === "square_3") {
+			assert(rotations.length === 1, "square figure must not create rotation variants");
+		} else {
+			assert(rotations.length === 4, "non-square figure must have four rotation states");
+			equal(rotations.map(variant => variant.rotation), [0, 90, 180, 270]);
+		}
+	}
 });
 
-test("all unique orientations preserve occupied-cell counts and have no reflections", () => {
+test("all four rotation states preserve occupied-cell counts and do not mirror", () => {
 	for (const shape of SHAPES) {
-		const variants = getRotations(shape);
-		const keys = variants.map(variant => JSON.stringify(variant.cells));
-		assert(new Set(keys).size === variants.length, "duplicate orientation generated");
-		for (const variant of variants) {
+		for (const variant of getRotations(shape)) {
 			assert(variant.cells.length === shape.cells.length);
 			assert(variant.cells.every(([y, x]) => y >= 0 && x >= 0 && y < 5 && x < 5));
 		}
