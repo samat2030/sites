@@ -20,6 +20,9 @@ let worker = null;
 let activeResolve = null;
 let activeReject = null;
 let lastCells = [];
+let stats = { games: 0, moves: 0, bestScore: 0, currentScore: 0, currentMoves: 0, currentCombo: 0 };
+let bestModel = null;
+let exportUrl = null;
 
 function db() {
 	return new Promise((resolve, reject) => {
@@ -73,33 +76,52 @@ function serializeModel(model) {
 	};
 }
 
-async function exportModel() {
-	const saved = await all("models");
-	const best = saved.sort((a, b) => (b.fitness || 0) - (a.fitness || 0))[0];
-	const model = best ? {
-		architecture: best.architecture,
-		weights: best.weights.map(values => Float32Array.from(values)),
-		biases: best.biases.map(values => Float32Array.from(values))
-	} : models.find(item => item.model)?.model;
+function prepareExportLink(model, meta = {}) {
+	const link = $("export-model");
+	if (exportUrl) URL.revokeObjectURL(exportUrl);
+	exportUrl = null;
 	if (!model) {
-		alert("Пока нет модели для экспорта. Сначала запусти обучение или импортируй модель.");
+		link.removeAttribute("href");
+		link.setAttribute("aria-disabled", "true");
 		return;
 	}
 	const payload = {
 		format: "BBEA",
 		version: 1,
-		generation: best?.generation || gen,
-		fitness: best?.fitness || 0,
-		best_score: best?.best_score || 0,
+		generation: meta.generation || 0,
+		fitness: meta.fitness || 0,
+		best_score: meta.best_score || 0,
 		model: serializeModel(model)
 	};
-	const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-	const url = URL.createObjectURL(blob);
-	const link = document.createElement("a");
-	link.href = url;
+	exportUrl = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
+	link.href = exportUrl;
 	link.download = "bbea-model.json";
-	link.click();
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	link.removeAttribute("aria-disabled");
+}
+
+function saveStats() {
+	try {
+		localStorage.setItem("bbea-counters", JSON.stringify(stats));
+	} catch (error) {
+		console.warn("Не удалось сохранить счётчики", error);
+	}
+}
+
+async function resetCounters(clearHistory = false) {
+	stats = { games: 0, moves: 0, bestScore: 0, currentScore: 0, currentMoves: 0, currentCombo: 0 };
+	gen = 0;
+	if (clearHistory) {
+		await clearStore("generations");
+		history = [];
+	}
+	saveStats();
+	$("score").textContent = "0";
+	$("best").textContent = "0";
+	$("generation").textContent = "0";
+	$("combo").textContent = "COMBO ×0";
+	$("thinking").textContent = "ОЖИДАНИЕ";
+	$("progress").value = 0;
+	$("progress-text").textContent = "Подготовка…";
 }
 
 async function importModel(file) {
@@ -107,6 +129,7 @@ async function importModel(file) {
 	const data = JSON.parse(await file.text());
 	const model = importData(data);
 	await clearStore("models");
+	await resetCounters(true);
 	await put("models", {
 		id: 0,
 		generation: data.generation || 0,
@@ -117,6 +140,8 @@ async function importModel(file) {
 		biases: model.biases.map(values => Array.from(values))
 	});
 	models = [{ id: 0, model }];
+	bestModel = { model, generation: 0, fitness: data.fitness || 0, best_score: data.best_score || 0 };
+	prepareExportLink(model, bestModel);
 	$("state").textContent = "Модель импортирована. Она станет родителем нового поколения.";
 	alert("Модель успешно импортирована.");
 }
@@ -128,8 +153,10 @@ async function resetModels() {
 	}
 	if (!confirm("Сбросить все сохранённые веса и начать с новой случайной популяции? История поколений останется.")) return;
 	await clearStore("models");
+	await resetCounters(true);
 	models = [];
-	$("best").textContent = "0";
+	bestModel = null;
+	prepareExportLink(null);
 	$("state").textContent = "Веса сброшены. Новые модели будут созданы при запуске.";
 	alert("Веса моделей сброшены.");
 }
@@ -229,10 +256,29 @@ async function load() {
 	S.workers = WORKERS;
 	S.population = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096].includes(Number(S.population)) ? Number(S.population) : 8;
 
+	try {
+		const savedStats = JSON.parse(localStorage.getItem("bbea-counters") || "null");
+		if (savedStats && typeof savedStats === "object") stats = { ...stats, ...savedStats };
+	} catch {}
+
 	history = (await all("generations")).sort((a, b) => a.id - b.id);
 	gen = history.length ? history[history.length - 1].id + 1 : 0;
+	stats.bestScore = Math.max(stats.bestScore || 0, ...history.map(item => item.max_score || 0));
+	stats.games = Math.max(stats.games || 0, history.reduce((sum, item) => sum + (item.games || 0), 0));
+	stats.moves = Math.max(stats.moves || 0, history.reduce((sum, item) => sum + (item.moves || 0), 0));
+	saveStats();
 
 	models = await all("models");
+	const savedBest = [...models].sort((a, b) => (b.fitness || 0) - (a.fitness || 0))[0];
+	if (savedBest) {
+		bestModel = {
+			model: { architecture: savedBest.architecture, weights: savedBest.weights.map(values => Float32Array.from(values)), biases: savedBest.biases.map(values => Float32Array.from(values)) },
+			generation: savedBest.generation || 0,
+			fitness: savedBest.fitness || 0,
+			best_score: savedBest.best_score || 0
+		};
+		prepareExportLink(bestModel.model, bestModel);
+	}
 	if (models.length && !models[0].model) {
 		const seeds = models
 			.sort((a, b) => b.fitness - a.fitness)
@@ -251,6 +297,10 @@ async function load() {
 
 function updateState(message) {
 	const state = message.state;
+	stats.currentScore = state.score;
+	stats.currentMoves = state.moves;
+	stats.currentCombo = state.combo;
+	saveStats();
 	boardDraw(state.board, state.cleared);
 	piecesDraw(state.shapes);
 	$("score").textContent = state.score;
@@ -270,12 +320,32 @@ function getWorker() {
 	worker.onmessage = event => {
 		const message = event.data;
 
+		if (message.type === "start") {
+			stats.currentScore = 0;
+			stats.currentMoves = 0;
+			stats.currentCombo = 0;
+			saveStats();
+			$("score").textContent = "0";
+			$("combo").textContent = "COMBO ×0";
+			$("thinking").textContent = "МОДЕЛЬ #" + message.id;
+			$("state").textContent = "Модель #" + message.id + " начала новую партию.";
+			return;
+		}
+
 		if (message.type === "state") {
 			if (running) updateState(message);
 			return;
 		}
 
 		if (message.type === "done") {
+			const result = message.results?.[0];
+			if (result) {
+				stats.games++;
+				stats.moves += result.moves || 0;
+				stats.bestScore = Math.max(stats.bestScore, result.score || 0);
+				saveStats();
+				$("best").textContent = stats.bestScore;
+			}
 			if (activeResolve) activeResolve(message);
 			return;
 		}
@@ -378,7 +448,9 @@ async function train() {
 				max_score: Math.max(...ranked.map(item => item.best_score)),
 				
 				invalid: ranked.reduce((sum, item) => sum + item.invalid_moves, 0),
-				lines: ranked.reduce((sum, item) => sum + item.lines, 0)
+				lines: ranked.reduce((sum, item) => sum + item.lines, 0),
+				games: ranked.length,
+				moves: ranked.reduce((sum, item) => sum + (item.moves || 0), 0)
 			};
 
 			history.push(record);
@@ -397,8 +469,18 @@ async function train() {
 				});
 			}
 
+			const generationBest = ranked[0];
+			if (!bestModel || generationBest.fitness > bestModel.fitness) {
+				bestModel = { model: generationBest.model, generation: gen, fitness: generationBest.fitness, best_score: generationBest.best_score };
+				prepareExportLink(bestModel.model, bestModel);
+			}
+
 			models = breed(ranked, S).map((model, id) => ({ id, model }));
 			gen++;
+			stats.bestScore = Math.max(stats.bestScore, record.max_score);
+			stats.games += ranked.length;
+			stats.moves += record.moves;
+			saveStats();
 			await put("settings", { id: "current", value: S });
 
 			$("best").textContent = Math.max(0, ...ranked.map(item => item.best_score));
@@ -441,9 +523,11 @@ async function init() {
 	$("start").onclick = () => {
 		screen("game");
 		$("score").textContent = "0";
-		$("best").textContent = history.length
-			? Math.max(...history.map(item => item.max_score))
-			: "0";
+		$("best").textContent = stats.bestScore;
+		stats.currentScore = 0;
+		stats.currentMoves = 0;
+		stats.currentCombo = 0;
+		saveStats();
 		$("generation").textContent = gen;
 		$("board").innerHTML = "";
 		lastCells = [];
@@ -463,7 +547,12 @@ async function init() {
 		$(id).addEventListener("input", syncRanges);
 	}
 
-	$("export-model").onclick = () => exportModel().catch(error => alert("Ошибка экспорта: " + error.message));
+	$("export-model").onclick = event => {
+		if (!$("export-model").href || $("export-model").getAttribute("aria-disabled") === "true") {
+			event.preventDefault();
+			alert("Пока нет модели для экспорта. Сначала запусти обучение или импортируй модель.");
+		}
+	};
 	$("import-model").onclick = () => $("model-file").click();
 	$("model-file").onchange = async event => {
 		const file = event.target.files?.[0];
