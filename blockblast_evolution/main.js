@@ -2,14 +2,12 @@ import { create, breed, importData, empty, evaluateSequential } from "./core.js"
 
 const $ = id => document.getElementById(id);
 const DB = "bbea";
-const POPULATION = 10;
 const WORKERS = 1;
 
 let S = {
-	population: POPULATION,
+	population: 8,
 	workers: WORKERS,
 	mutation: 0.05,
-	games: 4,
 	elite: 10,
 	seed: "",
 	penalty: 10000
@@ -55,6 +53,85 @@ async function put(store, value) {
 		transaction.oncomplete = () => resolve();
 		transaction.onerror = () => reject(transaction.error);
 	});
+}
+
+async function clearStore(store) {
+	const database = await db();
+	return new Promise((resolve, reject) => {
+		const transaction = database.transaction(store, "readwrite");
+		transaction.objectStore(store).clear();
+		transaction.oncomplete = () => resolve();
+		transaction.onerror = () => reject(transaction.error);
+	});
+}
+
+function serializeModel(model) {
+	return {
+		architecture: [...model.architecture],
+		weights: model.weights.map(values => Array.from(values)),
+		biases: model.biases.map(values => Array.from(values))
+	};
+}
+
+async function exportModel() {
+	const saved = await all("models");
+	const best = saved.sort((a, b) => (b.fitness || 0) - (a.fitness || 0))[0];
+	const model = best ? {
+		architecture: best.architecture,
+		weights: best.weights.map(values => Float32Array.from(values)),
+		biases: best.biases.map(values => Float32Array.from(values))
+	} : models.find(item => item.model)?.model;
+	if (!model) {
+		alert("Пока нет модели для экспорта. Сначала запусти обучение или импортируй модель.");
+		return;
+	}
+	const payload = {
+		format: "BBEA",
+		version: 1,
+		generation: best?.generation || gen,
+		fitness: best?.fitness || 0,
+		best_score: best?.best_score || 0,
+		model: serializeModel(model)
+	};
+	const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = "bbea-model.json";
+	link.click();
+	URL.revokeObjectURL(url);
+}
+
+async function importModel(file) {
+	if (running) throw new Error("Сначала останови обучение.");
+	const data = JSON.parse(await file.text());
+	const model = importData(data);
+	await clearStore("models");
+	await put("models", {
+		id: 0,
+		generation: data.generation || 0,
+		fitness: data.fitness || 0,
+		best_score: data.best_score || 0,
+		architecture: model.architecture,
+		weights: model.weights.map(values => Array.from(values)),
+		biases: model.biases.map(values => Array.from(values))
+	});
+	models = [{ id: 0, model }];
+	$("state").textContent = "Модель импортирована. Она станет родителем нового поколения.";
+	alert("Модель успешно импортирована.");
+}
+
+async function resetModels() {
+	if (running) {
+		alert("Сначала останови обучение.");
+		return;
+	}
+	if (!confirm("Сбросить все сохранённые веса и начать с новой случайной популяции? История поколений останется.")) return;
+	await clearStore("models");
+	models = [];
+	$("best").textContent = "0";
+	$("state").textContent = "Веса сброшены. Новые модели будут созданы при запуске.";
+	alert("Веса моделей сброшены.");
 }
 
 function screen(id) {
@@ -107,21 +184,17 @@ function piecesDraw(shapes) {
 function updateHardware() {
 	const cores = Math.max(1, navigator.hardwareConcurrency || 2);
 	const memory = navigator.deviceMemory || 2;
-	const games = memory <= 2 ? 2 : 4;
 	const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-
 	$("device-title").textContent = mobile ? "Мобильное устройство" : "Компьютер / ноутбук";
 	$("device-subtitle").textContent = cores + " логических ядер · " +
 		(navigator.deviceMemory ? memory + " ГБ RAM (оценка)" : "объём RAM скрыт браузером");
 	$("recommendation").textContent =
-		"Безопасный режим обучения: 10 моделей в поколении, строго по одной модели за раз. " +
-		"Рекомендуем " + games + " партий на модель для этого устройства.";
-
-	return { workers: WORKERS, population: POPULATION, games };
+		"Модели оцениваются строго по одной за раз. Большая популяция повышает нагрузку и время обучения.";
+	return { workers: WORKERS };
 }
 
 function syncRanges() {
-	for (const id of ["workers", "population", "games", "mutation", "elite"]) {
+	for (const id of ["workers", "population", "mutation", "elite"]) {
 		const input = $(id);
 		const output = $(id + "-value");
 		output.textContent = id === "mutation"
@@ -132,18 +205,16 @@ function syncRanges() {
 
 function settingsToUI() {
 	S.workers = WORKERS;
-	S.population = POPULATION;
-	for (const key of ["workers", "population", "games", "mutation", "elite"]) {
-		$(key).value = S[key];
-	}
+	for (const key of ["workers", "mutation", "elite"]) $(key).value = S[key];
+	$("population").value = S.population;
+	$("population-value").textContent = S.population;
 	$("seed").value = S.seed || "";
 	syncRanges();
 }
 
 function uiToSettings() {
 	S.workers = WORKERS;
-	S.population = POPULATION;
-	S.games = Number($("games").value);
+	S.population = Number($("population").value);
 	S.mutation = Number($("mutation").value);
 	S.elite = Number($("elite").value);
 	S.seed = $("seed").value;
@@ -156,7 +227,7 @@ async function load() {
 	if (savedSettings) S = { ...S, ...savedSettings.value };
 
 	S.workers = WORKERS;
-	S.population = POPULATION;
+	S.population = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096].includes(Number(S.population)) ? Number(S.population) : 8;
 
 	history = (await all("generations")).sort((a, b) => a.id - b.id);
 	gen = history.length ? history[history.length - 1].id + 1 : 0;
@@ -165,7 +236,7 @@ async function load() {
 	if (models.length && !models[0].model) {
 		const seeds = models
 			.sort((a, b) => b.fitness - a.fitness)
-			.slice(0, Math.max(2, Math.min(models.length, Math.ceil(POPULATION * 0.2))))
+			.slice(0, Math.max(2, Math.min(models.length, Math.ceil(S.population * 0.2))))
 			.map(item => ({
 				...item,
 				model: {
@@ -189,7 +260,6 @@ function updateState(message) {
 	$("thinking").textContent = "ХОД " + state.turn;
 	$("state").textContent =
 		"Модель #" + message.id +
-		" · партия " + message.game + " из " + S.games +
 		" · ходов " + state.moves;
 }
 
@@ -261,10 +331,10 @@ async function train() {
 	$("progress").value = 0;
 
 	if (!models.length) {
-		models = Array.from({ length: POPULATION }, (_, id) => ({ id, model: create() }));
+		models = Array.from({ length: S.population }, (_, id) => ({ id, model: create() }));
 	} else {
-		models = models.slice(0, POPULATION);
-		if (models.length < POPULATION) {
+		models = models.slice(0, S.population);
+		if (models.length < S.population) {
 			const seeds = models.length
 				? models
 				: [{ model: create(), fitness: 0 }];
@@ -280,7 +350,7 @@ async function train() {
 				id,
 				model: item.model,
 				generation: gen,
-				settings: { ...S, workers: WORKERS, population: POPULATION }
+				settings: { ...S, workers: WORKERS, population: S.population }
 			}));
 
 			const results = await evaluateSequential(
@@ -306,7 +376,7 @@ async function train() {
 				average_fitness: ranked.reduce((sum, item) => sum + item.fitness, 0) / ranked.length,
 				average_score: ranked.reduce((sum, item) => sum + item.average_score, 0) / ranked.length,
 				max_score: Math.max(...ranked.map(item => item.best_score)),
-				games: ranked.length * S.games,
+				
 				invalid: ranked.reduce((sum, item) => sum + item.invalid_moves, 0),
 				lines: ranked.reduce((sum, item) => sum + item.lines, 0)
 			};
@@ -389,10 +459,23 @@ async function init() {
 	$("continue-game").onclick = () => $("confirm-overlay").classList.add("hidden");
 	$("confirm-stop").onclick = interrupt;
 
-	for (const id of ["workers", "population", "games", "mutation", "elite"]) {
+	for (const id of ["workers", "population", "mutation", "elite"]) {
 		$(id).addEventListener("input", syncRanges);
 	}
 
+	$("export-model").onclick = () => exportModel().catch(error => alert("Ошибка экспорта: " + error.message));
+	$("import-model").onclick = () => $("model-file").click();
+	$("model-file").onchange = async event => {
+		const file = event.target.files?.[0];
+		if (!file) return;
+		try {
+			await importModel(file);
+		} catch (error) {
+			alert("Не удалось импортировать модель: " + error.message);
+		}
+		event.target.value = "";
+	};
+	$("reset-model").onclick = () => resetModels().catch(error => alert("Ошибка сброса: " + error.message));
 	$("apply-recommended").onclick = () => {
 		S = { ...S, ...recommended };
 		settingsToUI();
