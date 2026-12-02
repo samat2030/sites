@@ -5,6 +5,11 @@ import {
 	clear,
 	gameOver,
 	SHAPES,
+	SHAPE_VARIANTS,
+	rotateShape,
+	getRotations,
+	resolvePlacement,
+	canPlaceExact,
 	rng,
 	deal,
 	create,
@@ -54,13 +59,49 @@ test("all twelve figures have the required cell counts", () => {
 	equal(SHAPES.map(shape => shape.cells.length), expectedCounts);
 });
 
-test("figures keep their exact orientation without rotations or reflections", () => {
+test("the preset remains exactly twelve unchanged source figures", () => {
+	assert(SHAPES.length === 12);
 	SHAPES.forEach((shape, index) => equal(shape.cells, expectedShapes[index]));
-	assert(SHAPES.every(shape => shape.cells.every(([y, x]) => y >= 0 && x >= 0)));
 });
 
-test("visual and neural-input masks use the same shape coordinates", () => {
+test("rotation variants are generated before reaching the three slots", () => {
+	assert(SHAPE_VARIANTS.length > 12);
+	assert(SHAPE_VARIANTS.every(variant => SHAPES.some(shape => shape.id === variant.sourceId)));
+	assert(SHAPE_VARIANTS.some(variant => variant.rotation === 90));
+	assert(SHAPE_VARIANTS.some(variant => variant.rotation === 180));
+	assert(SHAPE_VARIANTS.some(variant => variant.rotation === 270));
+	assert(getRotations(SHAPES[1]).length === 1, "2x2 square must not have duplicate rotations");
+	assert(getRotations(SHAPES[7]).length === 1, "3x3 square must not have duplicate rotations");
+});
+
+test("all unique orientations preserve occupied-cell counts and have no reflections", () => {
 	for (const shape of SHAPES) {
+		const variants = getRotations(shape);
+		const keys = variants.map(variant => JSON.stringify(variant.cells));
+		assert(new Set(keys).size === variants.length, "duplicate orientation generated");
+		for (const variant of variants) {
+			assert(variant.cells.length === shape.cells.length);
+			assert(variant.cells.every(([y, x]) => y >= 0 && x >= 0 && y < 5 && x < 5));
+		}
+	}
+	const asymmetric = SHAPES[4];
+	const mirrored = asymmetric.cells.map(([y, x]) => [y, 2 - x])
+		.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+	assert(!getRotations(asymmetric).some(variant =>
+		JSON.stringify(variant.cells) === JSON.stringify(mirrored)
+	), "mirror orientation was generated");
+});
+
+test("rotation does not mutate the twelve source presets", () => {
+	for (let index = 0; index < SHAPES.length; index++) {
+		const original = JSON.stringify(SHAPES[index].cells);
+		for (const degrees of [0, 90, 180, 270]) rotateShape(SHAPES[index], degrees);
+		assert(JSON.stringify(SHAPES[index].cells) === original);
+	}
+});
+
+test("visual and neural-input masks use the same rotated slot coordinates", () => {
+	for (const shape of SHAPE_VARIANTS) {
 		const mask = Array.from({ length: 25 }, (_, index) =>
 			shape.cells.some(([y, x]) => y * 5 + x === index) ? 1 : 0
 		);
@@ -69,37 +110,58 @@ test("visual and neural-input masks use the same shape coordinates", () => {
 	}
 });
 
-test("deal returns only references to allowed figures", () => {
+test("deal returns only pre-rotated variants from the fixed preset", () => {
 	for (let seed = 1; seed <= 200; seed++) {
 		for (const shape of deal(empty(), rng(seed))) {
-			assert(shape === null || SHAPES.includes(shape));
+			assert(shape === null || SHAPE_VARIANTS.includes(shape));
 		}
 	}
 });
 
-test("seeded generator can produce every allowed figure", () => {
+test("seeded generator can produce every pre-rotated variant", () => {
 	const seen = new Set();
-	for (let seed = 1; seed <= 200; seed++) {
+	for (let seed = 1; seed <= 1000; seed++) {
 		const batch = deal(empty(), rng(seed));
 		assert(batch.length === 3 && batch.every(Boolean));
-		batch.forEach(shape => seen.add(shape.id));
+		batch.forEach(shape => seen.add(shape.variantId));
 	}
-	assert(seen.size === 12, "not all twelve allowed figures appeared");
+	assert(seen.size === SHAPE_VARIANTS.length,
+		"not all pre-rotated variants appeared: " + seen.size + "/" + SHAPE_VARIANTS.length);
 });
 
-test("game over is false while at least one current figure can fit", () => {
-	const board = empty();
-	board[0][0] = 1;
-	assert(!gameOver(board, [SHAPES[0], null, null]));
-	assert(gameOver(Array.from({ length: 8 }, () => Array(8).fill(1)), [SHAPES[0], null, null]));
+test("game over checks the exact slot orientation and every available slot", () => {
+	const board = Array.from({ length: 8 }, () => Array(8).fill(1));
+	for (let y = 0; y < 5; y++) board[y][0] = 0;
+	const horizontalFive = getRotations(SHAPES[9]).find(shape => shape.rotation === 0);
+	const verticalFive = getRotations(SHAPES[9]).find(shape => shape.rotation === 90);
+	assert(gameOver(board, [horizontalFive, null, null]),
+		"game over must not rotate a slot figure on the 8x8 board");
+	assert(!gameOver(board, [horizontalFive, null, verticalFive]),
+		"a different available slot can still be placed");
 });
 
-test("placement validates board bounds and collisions", () => {
+test("placement validates the selected orientation without trying rotations", () => {
 	const board = empty();
-	assert(canPlace(board, SHAPES[9], 3, 0));
-	assert(!canPlaceExact(board, SHAPES[9], 4, 0));
+	const horizontalFive = getRotations(SHAPES[9]).find(shape => shape.rotation === 0);
+	const verticalFive = getRotations(SHAPES[9]).find(shape => shape.rotation === 90);
+	assert(canPlace(board, horizontalFive, 3, 0));
+	assert(!canPlace(board, horizontalFive, 4, 0));
+	assert(canPlace(board, verticalFive, 0, 3));
+	assert(!canPlaceExact(board, horizontalFive, 4, 0));
 	board[0][0] = 1;
-	assert(!canPlace(board, SHAPES[0], 0, 0));
+	assert(!canPlace(board, horizontalFive, 0, 0));
+});
+
+test("placement installs the exact mask already present in the slot", () => {
+	const board = empty();
+	const rotated = getRotations(SHAPES[4]).find(shape => shape.rotation === 90);
+	const result = resolvePlacement(board, rotated, 0, 0);
+	assert(result);
+	assert(result.rotation === 90);
+	equal(result.shape.cells, rotated.cells);
+	const expected = board.map(row => row.slice());
+	for (const [y, x] of rotated.cells) expected[y][x] = 1;
+	equal(result.board, expected);
 });
 
 test("row and column are cleared together", () => {
@@ -124,6 +186,27 @@ test("network still has 139-128-64-3 architecture", () => {
 	assert(output.length === 3);
 	assert(output.every(value => value >= 0 && value <= 1));
 	assert(decode([1, 1, 1]).figure === 2);
+});
+
+test("game continues beyond 512 moves and has no fixed move-count ending", () => {
+	const single = SHAPE_VARIANTS.find(shape => shape.sourceId === "single");
+	let calls = 0;
+	const result = playGame(
+		create(),
+		123,
+		() => {},
+		(model, board, shapes) => {
+			calls++;
+			if (calls > 520) return { figure: 0, x: -1, y: -1 };
+			const figure = shapes.findIndex(Boolean);
+			const x = board[0].findIndex(value => !value);
+			return { figure, x, y: 0 };
+		},
+		() => [single, single, single]
+	);
+	assert(result.moves === 520);
+	assert(result.reason === "invalid_move");
+	assert(result.invalid_moves === 1);
 });
 
 test("game loop makes multiple moves and requests a fresh observation each time", () => {
