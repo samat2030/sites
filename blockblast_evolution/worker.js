@@ -9,6 +9,7 @@ self.onmessage = ({ data }) => {
 			data.generation * 1000003 +
 			data.id * 97;
 
+		self.postMessage({ type: "start", id: data.id });
 		const result = playGame(data.model, seed, state => {
 			self.postMessage({
 				type: "state",
