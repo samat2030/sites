@@ -10,7 +10,6 @@ import {
 	create,
 	forward,
 	decode,
-	choose,
 	observe,
 	mutate,
 	breed,
