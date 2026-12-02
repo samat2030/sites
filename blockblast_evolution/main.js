@@ -99,7 +99,7 @@ async function exportModel() {
 	link.href = url;
 	link.download = "bbea-model.json";
 	link.click();
-	URL.revokeObjectURL(url);
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function importModel(file) {
@@ -404,7 +404,7 @@ async function train() {
 			$("best").textContent = Math.max(0, ...ranked.map(item => item.best_score));
 			$("generation").textContent = gen;
 			$("progress-text").textContent = "Поколение " + (gen - 1) + " завершено";
-			$("state").textContent = "Все 10 моделей оценены. Подготовлено следующее поколение.";
+			$("state").textContent = "Все " + ranked.length + " моделей оценены. Подготовлено следующее поколение.";
 		}
 	} catch (error) {
 		failure = error;
