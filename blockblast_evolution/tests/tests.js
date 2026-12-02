@@ -307,14 +307,15 @@ test("mutation changes weights and biases", () => {
 	assert(changed.biases[0][0] !== model.biases[0][0]);
 });
 
-test("breed creates exactly ten models", () => {
-	const model = create();
-	const ranked = Array.from({ length: 10 }, (_, index) => ({
+test("breed respects power-of-two population sizes", () => {
+	const ranked = Array.from({ length: 8 }, (_, index) => ({
 		model: create(),
-		fitness: 10 - index
+		fitness: 8 - index
 	}));
-	const next = breed(ranked, { population: 10, elite: 10, mutation: 0.05 });
-	assert(next.length === 10);
+	for (const population of [1, 2, 4, 8, 16, 32, 64]) {
+		const next = breed(ranked, { population, elite: 10, mutation: 0.05 });
+		assert(next.length === population, "incorrect population size: " + population);
+	}
 });
 
 test("all ten models are evaluated sequentially before next generation", async () => {
