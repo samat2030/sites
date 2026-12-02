@@ -97,7 +97,7 @@ test("game over is false while at least one current figure can fit", () => {
 test("placement validates board bounds and collisions", () => {
 	const board = empty();
 	assert(canPlace(board, SHAPES[9], 3, 0));
-	assert(!canPlace(board, SHAPES[9], 4, 0));
+	assert(!canPlaceExact(board, SHAPES[9], 4, 0));
 	board[0][0] = 1;
 	assert(!canPlace(board, SHAPES[0], 0, 0));
 });
