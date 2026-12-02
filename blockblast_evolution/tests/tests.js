@@ -10,6 +10,7 @@ import {
 	create,
 	forward,
 	decode,
+	choose,
 	observe,
 	mutate,
 	breed,
@@ -153,6 +154,20 @@ test("game loop makes multiple moves and requests a fresh observation each time"
 	assert(new Set(observations).size > 1, "network input did not change between turns");
 	assert(result.reason === "game_over");
 	assert(result.invalid_moves === 0);
+});
+
+test("initialized neural network can select a different remaining slot on a later turn", () => {
+	const model = create(rng(1));
+	const result = playGame(model, 12);
+	assert(result.moves >= 2, "network repeated a consumed slot after its first move");
+	assert(result.invalid_moves === 1 || result.reason === "game_over");
+});
+
+test("consumed slots have a distinct neural-network input marker", () => {
+	const input = observe(empty(), [SHAPES[0], null, SHAPES[2]]);
+	assert(input.slice(64, 89).some(value => value === 1));
+	assert(input.slice(89, 114).every(value => value === -8));
+	assert(input.slice(114, 139).some(value => value === 1));
 });
 
 test("invalid move ends the game and preserves score already earned", () => {
