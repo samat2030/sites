@@ -15,7 +15,30 @@ export const SHAPES = [
 
 export const empty = () => Array.from({ length: 8 }, () => Array(8).fill(0));
 
-export function canPlace(board, shape, x, y) {
+export function rotateShape(shape, degrees = 0) {
+	if (!shape || ![0, 90, 180, 270].includes(degrees)) {
+		throw new Error("Недопустимый поворот фигуры");
+	}
+
+	let cells = shape.cells.map(([y, x]) => [y, x]);
+	for (let turn = 0; turn < degrees / 90; turn++) {
+		const height = Math.max(...cells.map(([y]) => y)) + 1;
+		cells = cells.map(([y, x]) => [x, height - 1 - y]);
+	}
+
+	const minY = Math.min(...cells.map(([y]) => y));
+	const minX = Math.min(...cells.map(([, x]) => x));
+	cells = cells
+		.map(([y, x]) => [y - minY, x - minX])
+		.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+	return { ...shape, rotation: degrees, cells };
+}
+
+export const getRotations = shape =>
+	[0, 90, 180, 270].map(degrees => rotateShape(shape, degrees));
+
+export function canPlaceExact(board, shape, x, y) {
 	return !!shape &&
 		Number.isInteger(x) &&
 		Number.isInteger(y) &&
@@ -28,11 +51,25 @@ export function canPlace(board, shape, x, y) {
 		);
 }
 
+export function canPlace(board, shape, x, y) {
+	return !!shape && getRotations(shape).some(rotated =>
+		canPlaceExact(board, rotated, x, y)
+	);
+}
+
+export function resolvePlacement(board, shape, x, y) {
+	for (const rotated of getRotations(shape)) {
+		if (!canPlaceExact(board, rotated, x, y)) continue;
+
+		const next = board.map(row => row.slice());
+		for (const [dy, dx] of rotated.cells) next[y + dy][x + dx] = 1;
+		return { board: next, shape: rotated, rotation: rotated.rotation };
+	}
+	return null;
+}
+
 export function place(board, shape, x, y) {
-	if (!canPlace(board, shape, x, y)) return null;
-	const next = board.map(row => row.slice());
-	for (const [dy, dx] of shape.cells) next[y + dy][x + dx] = 1;
-	return next;
+	return resolvePlacement(board, shape, x, y)?.board ?? null;
 }
 
 export function clear(board) {
@@ -165,10 +202,10 @@ export const decode = output => ({
 
 export const choose = (model, board, shapes) => decode(forward(model, observe(board, shapes)));
 
-export function playGame(model, seed, onState = () => {}, selectMove = choose) {
+export function playGame(model, seed, onState = () => {}, selectMove = choose, dealFigures = deal) {
 	const random = rng(seed);
 	let board = empty();
-	let shapes = deal(board, random);
+	let shapes = dealFigures(board, random);
 	let score = 0;
 	let combo = 0;
 	let lines = 0;
@@ -177,7 +214,7 @@ export function playGame(model, seed, onState = () => {}, selectMove = choose) {
 	let turn = 0;
 
 	while (true) {
-		if (shapes.every(shape => !shape)) shapes = deal(board, random);
+		if (shapes.every(shape => !shape)) shapes = dealFigures(board, random);
 
 		if (shapes.every(shape => !shape) || gameOver(board, shapes)) {
 			return { score, lines, moves, invalid_moves: invalidMoves, reason: "game_over" };
@@ -185,19 +222,20 @@ export function playGame(model, seed, onState = () => {}, selectMove = choose) {
 
 		const move = selectMove(model, board, shapes);
 		const shape = shapes[move?.figure];
-		const nextBoard = place(board, shape, move?.x, move?.y);
+		const placement = resolvePlacement(board, shape, move?.x, move?.y);
 
-		if (!nextBoard) {
+		if (!placement) {
 			invalidMoves++;
 			return { score, lines, moves, invalid_moves: invalidMoves, reason: "invalid_move" };
 		}
 
-		board = nextBoard;
+		board = placement.board;
+		const placedShape = placement.shape;
 		const cleared = clear(board);
 		const clearedCount = cleared.rows.length + cleared.cols.length;
 		board = cleared.board;
 		combo = clearedCount ? combo + 1 : 0;
-		score += shape.cells.length +
+		score += placedShape.cells.length +
 			clearedCount * 10 +
 			(clearedCount ? Math.max(0, combo - 1) * 5 : 0) +
 			(cleared.full ? 20 : 0);
@@ -206,7 +244,7 @@ export function playGame(model, seed, onState = () => {}, selectMove = choose) {
 		turn++;
 
 		shapes[move.figure] = null;
-		if (shapes.every(shape => !shape)) shapes = deal(board, random);
+		if (shapes.every(shape => !shape)) shapes = dealFigures(board, random);
 
 		onState({
 			board: board.map(row => row.slice()),
@@ -216,7 +254,12 @@ export function playGame(model, seed, onState = () => {}, selectMove = choose) {
 			turn,
 			cleared: clearedCount > 0,
 			lines,
-			moves
+			moves,
+			placed: {
+				id: placedShape.id,
+				rotation: placement.rotation,
+				cells: placedShape.cells.map(cell => [...cell])
+			}
 		});
 	}
 }
