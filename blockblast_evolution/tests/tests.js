@@ -228,6 +228,16 @@ test("all ten models are evaluated sequentially before next generation", async (
 	assert(breed(ranked, { population: 10, elite: 10, mutation: 0.05 }).length === 10);
 });
 
+test("sequential evaluation stops after cancellation", async () => {
+	let calls = 0;
+	const results = await evaluateSequential([0, 1, 2, 3], async value => {
+		calls++;
+		return value === 1 ? { cancelled: true } : { value };
+	});
+	assert(calls === 2);
+	assert(results.length === 1);
+});
+
 test("invalid model import is rejected", () => {
 	let rejected = false;
 	try {
