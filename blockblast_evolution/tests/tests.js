@@ -77,6 +77,23 @@ test("deal returns only references to allowed figures", () => {
 	}
 });
 
+test("seeded generator can produce every allowed figure", () => {
+	const seen = new Set();
+	for (let seed = 1; seed <= 200; seed++) {
+		const batch = deal(empty(), rng(seed));
+		assert(batch.length === 3 && batch.every(Boolean));
+		batch.forEach(shape => seen.add(shape.id));
+	}
+	assert(seen.size === 12, "not all twelve allowed figures appeared");
+});
+
+test("game over is false while at least one current figure can fit", () => {
+	const board = empty();
+	board[0][0] = 1;
+	assert(!gameOver(board, [SHAPES[0], null, null]));
+	assert(gameOver(Array.from({ length: 8 }, () => Array(8).fill(1)), [SHAPES[0], null, null]));
+});
+
 test("placement validates board bounds and collisions", () => {
 	const board = empty();
 	assert(canPlace(board, SHAPES[9], 3, 0));
