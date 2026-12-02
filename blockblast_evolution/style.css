@@ -68,7 +68,7 @@ input:focus-visible {
 	height: 100%;
 	min-width: 0;
 	min-height: 0;
-	padding: 18px 22px;
+	padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
 	overflow: hidden;
 	background: #fff;
 }
@@ -424,7 +424,7 @@ input[type="range"] {
 }
 
 .game-screen {
-	padding: 0 14px max(8px, env(safe-area-inset-bottom));
+	padding: max(0px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
 }
 
 .game-header {
