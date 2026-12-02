@@ -1,18 +1,315 @@
-export const SHAPES=[["single",.08,[[0,0]]],["domino",.8,[[0,0],[0,1]]],["tri",1,[[0,0],[0,1],[0,2]]],["corner",1,[[0,0],[1,0],[1,1]]],["square",1.3,[[0,0],[0,1],[1,0],[1,1]]],["i4",1.1,[[0,0],[0,1],[0,2],[0,3]]],["l4",1,[[0,0],[1,0],[2,0],[2,1]]],["t4",1,[[0,0],[0,1],[0,2],[1,1]]],["z4",.9,[[0,0],[0,1],[1,1],[1,2]]],["plus",.7,[[0,1],[1,0],[1,1],[1,2],[2,1]]],["i5",.8,[[0,0],[0,1],[0,2],[0,3],[0,4]]],["u5",.7,[[0,0],[0,2],[1,0],[1,1],[1,2]]],["p5",.8,[[0,0],[0,1],[1,0],[1,1],[2,0]]],["l5",.7,[[0,0],[1,0],[2,0],[3,0],[3,1]]]].map(([id,rate,cells])=>({id,rate,cells}));
-export const empty=()=>Array.from({length:8},()=>Array(8).fill(0));
-export function canPlace(b,s,x,y){return !!s&&Number.isInteger(x)&&Number.isInteger(y)&&s.cells.every(([dy,dx])=>y+dy>=0&&y+dy<8&&x+dx>=0&&x+dx<8&&!b[y+dy][x+dx])}
-export function place(b,s,x,y){if(!canPlace(b,s,x,y))return null;const n=b.map(r=>r.slice());for(const[dy,dx]of s.cells)n[y+dy][x+dx]=1;return n}
-export function clear(b){const rows=[],cols=[];for(let y=0;y<8;y++)if(b[y].every(Boolean))rows.push(y);for(let x=0;x<8;x++)if(b.every(r=>r[x]))cols.push(x);const n=b.map(r=>r.slice());for(const y of rows)for(let x=0;x<8;x++)n[y][x]=0;for(const x of cols)for(let y=0;y<8;y++)n[y][x]=0;return{board:n,rows,cols,full:n.every(r=>r.every(v=>!v))}}
-export const hasMove=(b,s)=>Array.from({length:8},(_,y)=>Array.from({length:8},(_,x)=>canPlace(b,s,x,y))).some(r=>r.some(Boolean)),gameOver=(b,ss)=>!ss.some(s=>hasMove(b,s));
-export const observe=(b,ss)=>[...b.flat(),...ss.flatMap(s=>s?Array.from({length:25},(_,i)=>s.cells.some(([y,x])=>y*5+x===i)?1:0):Array(25).fill(0))];
-export function rng(seed){let s=seed>>>0||1;return()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
-export function deal(b,r){const free=b.flat().filter(v=>!v).length,fill=1-free/64,edge=b.flat().filter((v,i)=>!v&&(i<8||i%8===0||b[Math.max(0,Math.floor(i/8)-1)][i%8]||b[Math.floor(i/8)][Math.max(0,i%8-1)])).length/64,a=SHAPES.filter(s=>hasMove(b,s));return Array.from({length:3},()=>{const w=a.map(s=>s.rate*(free>48?(s.cells.length>=3?1.8:.4):free>28?1:s.cells.length<=3?1.3:.8)*Math.max(.15,1-fill*.45+edge*.2));let n=r()*w.reduce((x,y)=>x+y,0);return a[Math.max(0,w.findIndex(v=>(n-=v)<=0))]||null})}
-export const ARCH=[139,128,64,3];export function create(random=Math.random){const weights=[],biases=[];for(let l=0;l<3;l++){const n=ARCH[l]*ARCH[l+1],k=Math.sqrt(2/ARCH[l]);weights.push(Float32Array.from({length:n},()=>((random()*2-1)*k)));biases.push(new Float32Array(ARCH[l+1]))}return{architecture:[...ARCH],weights,biases}}
-export function forward(m,input){let a=input;for(let l=0;l<3;l++){const o=new Float32Array(ARCH[l+1]),w=m.weights[l],b=m.biases[l];for(let j=0;j<o.length;j++){let s=b[j];for(let i=0;i<a.length;i++)s+=a[i]*w[i*o.length+j];o[j]=l===2?1/(1+Math.exp(-Math.max(-30,Math.min(30,s)))):Math.max(0,s)}a=o}return a}
-export const decode=o=>({x:Math.floor(o[0]*8),y:Math.floor(o[1]*8),figure:Math.min(2,Math.floor(o[2]*3))});
-export const choose=(m,b,s)=>decode(forward(m,observe(b,s)));
-export function mutate(m,strength,r=Math.random){return{architecture:[...m.architecture],weights:m.weights.map(a=>Float32Array.from(a,v=>v+(r()<.035?(r()*2-1)*strength:0))),biases:m.biases.map(a=>Float32Array.from(a,v=>v+(r()<.035?(r()*2-1)*strength:0)))}}
-export function breed(ranked,s,r=Math.random){const n=s.population,e=Math.max(1,Math.floor(n*s.elite/100)),out=ranked.slice(0,e).map(x=>x.model),parent=()=>ranked[Math.floor(r()*Math.max(1,Math.ceil(ranked.length*.25)))].model;while(out.length<e+Math.floor(n*.8))out.push(mutate(parent(),s.mutation,r));while(out.length<n)out.push(create(r));return out.slice(0,n)}
-export function calcFitness(rs,penalty){const scores=rs.map(x=>x.score),avg=scores.reduce((a,b)=>a+b,0)/rs.length,best=Math.max(...scores),invalid=rs.reduce((a,b)=>a+b.invalid_moves,0);return{average_score:avg,best_score:best,fitness:.7*avg+.3*best-invalid*penalty,invalid_moves:invalid,lines:rs.reduce((a,b)=>a+b.lines,0)}}
-export function exportData(m,meta={}){return{format:"BBEA",version:1,model:{architecture:m.architecture,activation:"relu_sigmoid",weights:m.weights.map(a=>Array.from(a)),biases:m.biases.map(a=>Array.from(a))},...meta}}
-export function importData(d){if(d?.format!=="BBEA"||d.version!==1||JSON.stringify(d.model?.architecture)!=="[139,128,64,3]")throw Error("Несовместимая модель");const sizes=[[17792,128],[8192,64],[192,3]],{weights,biases}=d.model;if(weights?.length!==3||biases?.length!==3)throw Error("Нет матриц");for(let i=0;i<3;i++)if(weights[i].length!==sizes[i][0]||biases[i].length!==sizes[i][1]||[...weights[i],...biases[i]].some(v=>!Number.isFinite(v)))throw Error("Некорректные веса");return{architecture:d.model.architecture,weights:weights.map(a=>Float32Array.from(a)),biases:biases.map(a=>Float32Array.from(a)),generation:d.generation||0,fitness:d.fitness||0,best_score:d.best_score||0}}
+export const SHAPES = [
+	{ id: "domino_h", rate: 1, cells: [[0, 0], [0, 1]] },
+	{ id: "square_2", rate: 1, cells: [[0, 0], [0, 1], [1, 0], [1, 1]] },
+	{ id: "single", rate: 1, cells: [[0, 0]] },
+	{ id: "trio_h", rate: 1, cells: [[0, 0], [0, 1], [0, 2]] },
+	{ id: "corner_3", rate: 1, cells: [[0, 0], [0, 1], [0, 2], [1, 0]] },
+	{ id: "tall_t_4", rate: 1, cells: [[0, 0], [1, 0], [1, 1], [2, 0]] },
+	{ id: "long_corner_5", rate: 1, cells: [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0]] },
+	{ id: "square_3", rate: 1, cells: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]] },
+	{ id: "line_4", rate: 1, cells: [[0, 0], [0, 1], [0, 2], [0, 3]] },
+	{ id: "line_5", rate: 1, cells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] },
+	{ id: "domino_v", rate: 1, cells: [[0, 0], [1, 0]] },
+	{ id: "trio_v", rate: 1, cells: [[0, 0], [1, 0], [2, 0]] }
+];
+
+export const empty = () => Array.from({ length: 8 }, () => Array(8).fill(0));
+
+export function canPlace(board, shape, x, y) {
+	return !!shape &&
+		Number.isInteger(x) &&
+		Number.isInteger(y) &&
+		shape.cells.every(([dy, dx]) =>
+			y + dy >= 0 &&
+			y + dy < 8 &&
+			x + dx >= 0 &&
+			x + dx < 8 &&
+			!board[y + dy][x + dx]
+		);
+}
+
+export function place(board, shape, x, y) {
+	if (!canPlace(board, shape, x, y)) return null;
+	const next = board.map(row => row.slice());
+	for (const [dy, dx] of shape.cells) next[y + dy][x + dx] = 1;
+	return next;
+}
+
+export function clear(board) {
+	const rows = [];
+	const cols = [];
+
+	for (let y = 0; y < 8; y++) {
+		if (board[y].every(Boolean)) rows.push(y);
+	}
+	for (let x = 0; x < 8; x++) {
+		if (board.every(row => row[x])) cols.push(x);
+	}
+
+	const next = board.map(row => row.slice());
+	for (const y of rows) for (let x = 0; x < 8; x++) next[y][x] = 0;
+	for (const x of cols) for (let y = 0; y < 8; y++) next[y][x] = 0;
+
+	return {
+		board: next,
+		rows,
+		cols,
+		full: next.every(row => row.every(value => !value))
+	};
+}
+
+export const hasMove = (board, shape) => {
+	if (!shape) return false;
+	for (let y = 0; y < 8; y++) {
+		for (let x = 0; x < 8; x++) {
+			if (canPlace(board, shape, x, y)) return true;
+		}
+	}
+	return false;
+};
+
+export const gameOver = (board, shapes) => !shapes.some(shape => hasMove(board, shape));
+
+export function observe(board, shapes) {
+	return [
+		...board.flat(),
+		...shapes.flatMap(shape => shape
+			? Array.from({ length: 25 }, (_, index) =>
+				shape.cells.some(([y, x]) => y * 5 + x === index) ? 1 : 0
+			)
+			: Array(25).fill(0)
+		)
+	];
+}
+
+export function rng(seed) {
+	let state = seed >>> 0 || 1;
+	return () => {
+		state += 0x6D2B79F5;
+		let value = state;
+		value = Math.imul(value ^ value >>> 15, value | 1);
+		value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+		return ((value ^ value >>> 14) >>> 0) / 4294967296;
+	};
+}
+
+export function deal(board, random) {
+	const free = board.flat().filter(value => !value).length;
+	const fill = 1 - free / 64;
+	const available = SHAPES.filter(shape => hasMove(board, shape));
+
+	if (!available.length) return [null, null, null];
+
+	const weights = available.map(shape => {
+		const sizeFactor = free > 48
+			? (shape.cells.length >= 3 ? 1.8 : 0.4)
+			: free > 28
+				? 1
+				: shape.cells.length <= 3 ? 1.3 : 0.8;
+		return shape.rate * sizeFactor * Math.max(0.15, 1 - fill * 0.45);
+	});
+
+	const total = weights.reduce((sum, weight) => sum + weight, 0);
+	return Array.from({ length: 3 }, () => {
+		let pick = random() * total;
+		for (let index = 0; index < available.length; index++) {
+			pick -= weights[index];
+			if (pick <= 0) return available[index];
+		}
+		return available[available.length - 1];
+	});
+}
+
+export const ARCH = [139, 128, 64, 3];
+
+export function create(random = Math.random) {
+	const weights = [];
+	const biases = [];
+
+	for (let layer = 0; layer < 3; layer++) {
+		const count = ARCH[layer] * ARCH[layer + 1];
+		const scale = Math.sqrt(2 / ARCH[layer]);
+		weights.push(Float32Array.from({ length: count }, () => (random() * 2 - 1) * scale));
+		biases.push(new Float32Array(ARCH[layer + 1]));
+	}
+
+	return { architecture: [...ARCH], weights, biases };
+}
+
+export function forward(model, input) {
+	let activations = input;
+
+	for (let layer = 0; layer < 3; layer++) {
+		const output = new Float32Array(ARCH[layer + 1]);
+		const weights = model.weights[layer];
+		const biases = model.biases[layer];
+
+		for (let neuron = 0; neuron < output.length; neuron++) {
+			let sum = biases[neuron];
+			for (let index = 0; index < activations.length; index++) {
+				sum += activations[index] * weights[index * output.length + neuron];
+			}
+			output[neuron] = layer === 2
+				? 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, sum))))
+				: Math.max(0, sum);
+		}
+		activations = output;
+	}
+
+	return activations;
+}
+
+export const decode = output => ({
+	x: Math.floor(output[0] * 8),
+	y: Math.floor(output[1] * 8),
+	figure: Math.min(2, Math.floor(output[2] * 3))
+});
+
+export const choose = (model, board, shapes) => decode(forward(model, observe(board, shapes)));
+
+export function playGame(model, seed, onState = () => {}, selectMove = choose) {
+	const random = rng(seed);
+	let board = empty();
+	let shapes = deal(board, random);
+	let score = 0;
+	let combo = 0;
+	let lines = 0;
+	let moves = 0;
+	let invalidMoves = 0;
+	let turn = 0;
+
+	while (true) {
+		if (shapes.every(shape => !shape)) shapes = deal(board, random);
+
+		if (shapes.every(shape => !shape) || gameOver(board, shapes)) {
+			return { score, lines, moves, invalid_moves: invalidMoves, reason: "game_over" };
+		}
+
+		const move = selectMove(model, board, shapes);
+		const shape = shapes[move?.figure];
+		const nextBoard = place(board, shape, move?.x, move?.y);
+
+		if (!nextBoard) {
+			invalidMoves++;
+			return { score, lines, moves, invalid_moves: invalidMoves, reason: "invalid_move" };
+		}
+
+		board = nextBoard;
+		const cleared = clear(board);
+		const clearedCount = cleared.rows.length + cleared.cols.length;
+		board = cleared.board;
+		combo = clearedCount ? combo + 1 : 0;
+		score += shape.cells.length +
+			clearedCount * 10 +
+			(clearedCount ? Math.max(0, combo - 1) * 5 : 0) +
+			(cleared.full ? 20 : 0);
+		lines += clearedCount;
+		moves++;
+		turn++;
+
+		shapes[move.figure] = null;
+		if (shapes.every(shape => !shape)) shapes = deal(board, random);
+
+		onState({
+			board: board.map(row => row.slice()),
+			shapes: [...shapes],
+			score,
+			combo,
+			turn,
+			cleared: clearedCount > 0,
+			lines,
+			moves
+		});
+	}
+}
+
+export function mutate(model, strength, random = Math.random) {
+	return {
+		architecture: [...model.architecture],
+		weights: model.weights.map(values => Float32Array.from(values, value =>
+			value + (random() < 0.035 ? (random() * 2 - 1) * strength : 0)
+		)),
+		biases: model.biases.map(values => Float32Array.from(values, value =>
+			value + (random() < 0.035 ? (random() * 2 - 1) * strength : 0)
+		))
+	};
+}
+
+export function breed(ranked, settings, random = Math.random) {
+	const count = settings.population;
+	const eliteCount = Math.max(1, Math.floor(count * settings.elite / 100));
+	const next = ranked.slice(0, eliteCount).map(item => item.model);
+	const parent = () => ranked[Math.floor(random() * Math.max(1, Math.ceil(ranked.length * 0.25)))].model;
+
+	while (next.length < eliteCount + Math.floor(count * 0.8)) {
+		next.push(mutate(parent(), settings.mutation, random));
+	}
+	while (next.length < count) next.push(create(random));
+	return next.slice(0, count);
+}
+
+export function calcFitness(results, penalty) {
+	const scores = results.map(result => result.score);
+	const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+	const best = Math.max(...scores);
+	const invalid = results.reduce((sum, result) => sum + result.invalid_moves, 0);
+
+	return {
+		average_score: average,
+		best_score: best,
+		fitness: 0.7 * average + 0.3 * best - invalid * penalty,
+		invalid_moves: invalid,
+		lines: results.reduce((sum, result) => sum + result.lines, 0)
+	};
+}
+
+export async function evaluateSequential(items, evaluate, onProgress = () => {}) {
+	const results = [];
+	for (let index = 0; index < items.length; index++) {
+		results.push(await evaluate(items[index], index));
+		onProgress(index + 1, items.length);
+	}
+	return results;
+}
+
+export function exportData(model, meta = {}) {
+	return {
+		format: "BBEA",
+		version: 1,
+		model: {
+			architecture: model.architecture,
+			activation: "relu_sigmoid",
+			weights: model.weights.map(values => Array.from(values)),
+			biases: model.biases.map(values => Array.from(values))
+		},
+		...meta
+	};
+}
+
+export function importData(data) {
+	if (data?.format !== "BBEA" || data.version !== 1 ||
+		JSON.stringify(data.model?.architecture) !== "[139,128,64,3]") {
+		throw Error("Несовместимая модель");
+	}
+
+	const sizes = [[17792, 128], [8192, 64], [192, 3]];
+	const { weights, biases } = data.model;
+	if (weights?.length !== 3 || biases?.length !== 3) throw Error("Нет матриц");
+
+	for (let index = 0; index < 3; index++) {
+		if (weights[index].length !== sizes[index][0] ||
+			biases[index].length !== sizes[index][1] ||
+			[...weights[index], ...biases[index]].some(value => !Number.isFinite(value))) {
+			throw Error("Некорректные веса");
+		}
+	}
+
+	return {
+		architecture: data.model.architecture,
+		weights: weights.map(values => Float32Array.from(values)),
+		biases: biases.map(values => Float32Array.from(values)),
+		generation: data.generation || 0,
+		fitness: data.fitness || 0,
+		best_score: data.best_score || 0
+	};
+}
