@@ -151,7 +151,7 @@ async function resetModels() {
 		alert("Сначала останови обучение.");
 		return;
 	}
-	if (!confirm("Сбросить все сохранённые веса и начать с новой случайной популяции? История поколений останется.")) return;
+	if (!confirm("Сбросить веса, историю поколений и все счётчики? Обучение начнётся с нуля.")) return;
 	await clearStore("models");
 	await resetCounters(true);
 	models = [];
@@ -478,12 +478,10 @@ async function train() {
 			models = breed(ranked, S).map((model, id) => ({ id, model }));
 			gen++;
 			stats.bestScore = Math.max(stats.bestScore, record.max_score);
-			stats.games += ranked.length;
-			stats.moves += record.moves;
 			saveStats();
 			await put("settings", { id: "current", value: S });
 
-			$("best").textContent = Math.max(0, ...ranked.map(item => item.best_score));
+			$("best").textContent = stats.bestScore;
 			$("generation").textContent = gen;
 			$("progress-text").textContent = "Поколение " + (gen - 1) + " завершено";
 			$("state").textContent = "Все " + ranked.length + " моделей оценены. Подготовлено следующее поколение.";
