@@ -153,7 +153,14 @@
 			}
 
 			await navigator.serviceWorker.ready;
-			if (previousController && navigator.serviceWorker.controller !== previousController) {
+			if (previousController && registration.active && registration.active !== previousController) {
+				if (navigator.serviceWorker.controller !== registration.active) {
+					await new Promise(resolve => {
+						const finish = () => resolve();
+						navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
+						setTimeout(finish, 2000);
+					});
+				}
 				location.reload();
 				return;
 			}
