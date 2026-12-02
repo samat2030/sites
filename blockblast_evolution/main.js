@@ -579,8 +579,11 @@ async function init() {
 	};
 }
 
-init().catch(error => {
+init().then(() => {
+	window.dispatchEvent(new Event("bbea:ready"));
+}).catch(error => {
 	console.error(error);
 	$("device-title").textContent = "Не удалось загрузить настройки";
 	$("device-subtitle").textContent = error.message;
+	window.dispatchEvent(new CustomEvent("bbea:error", { detail: error.message }));
 });
