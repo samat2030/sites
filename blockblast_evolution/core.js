@@ -36,18 +36,11 @@ export function rotateShape(shape, degrees = 0) {
 }
 
 export function getRotations(shape) {
-	const variants = [];
-	const seen = new Set();
-
-	for (const degrees of [0, 90, 180, 270]) {
-		const rotated = rotateShape(shape, degrees);
-		const key = JSON.stringify(rotated.cells);
-		if (seen.has(key)) continue;
-		seen.add(key);
-		variants.push(rotated);
+	if (shape.id === "square_2" || shape.id === "square_3") {
+		return [rotateShape(shape, 0)];
 	}
 
-	return variants;
+	return [0, 90, 180, 270].map(degrees => rotateShape(shape, degrees));
 }
 
 export const SHAPE_VARIANTS = SHAPES.flatMap(shape =>
