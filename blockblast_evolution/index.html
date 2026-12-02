@@ -53,11 +53,11 @@
 					<div class="panel-heading"><div><p class="eyebrow">УПРАВЛЕНИЕ ВЕСАМИ</p><h3>Модель нейросети</h3></div><span class="panel-icon">⇄</span></div>
 					<div class="model-actions">
 						<button id="import-model" class="btn btn-small">Импорт модели</button>
-						<button id="export-model" class="btn btn-small">Экспорт модели</button>
+						<a id="export-model" class="btn btn-small" href="#" download="bbea-model.json" aria-disabled="true">Скачать модель</a>
 						<button id="reset-model" class="btn btn-small btn-danger">Сбросить веса</button>
 					</div>
 					<input id="model-file" type="file" accept="application/json,.json" hidden>
-					<p class="fine-print">Импортированная модель станет основой нового поколения. Экспорт сохраняет веса в JSON. Сброс удаляет сохранённые веса, но оставляет историю поколений.</p>
+					<p class="fine-print">Импортированная модель станет основой нового поколения. Экспорт сохраняет веса в JSON. Сброс удаляет веса, историю поколений и счётчики.</p>
 				</article>
 				<article class="panel hardware-panel">
 					<div class="panel-heading"><div><p class="eyebrow">АВТОАНАЛИЗ УСТРОЙСТВА</p><h3>Рекомендации для твоего железа</h3></div><span class="panel-icon">✦</span></div>
