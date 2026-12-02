@@ -579,11 +579,29 @@ async function init() {
 	};
 }
 
+let pageLoaded = document.readyState === "complete";
+let appReady = false;
+
+function enableStart() {
+	if (pageLoaded && appReady) $("start").disabled = false;
+}
+
+window.addEventListener("load", () => {
+	pageLoaded = true;
+	enableStart();
+}, { once: true });
+
 init().then(() => {
-	window.dispatchEvent(new Event("bbea:ready"));
+	appReady = true;
+	enableStart();
 }).catch(error => {
 	console.error(error);
 	$("device-title").textContent = "Не удалось загрузить настройки";
 	$("device-subtitle").textContent = error.message;
-	window.dispatchEvent(new CustomEvent("bbea:error", { detail: error.message }));
+	$("state").textContent = "Ошибка загрузки: " + error.message;
 });
+
+
+if ("serviceWorker" in navigator) {
+	navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Офлайн-кеш недоступен:", error));
+}
