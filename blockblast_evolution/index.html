@@ -33,8 +33,8 @@
 			<div class="settings-scroll">
 				<article class="panel">
 					<div class="panel-heading"><div><p class="eyebrow">ПРОИЗВОДИТЕЛЬНОСТЬ</p><h3>Ресурсы обучения</h3></div><span class="panel-icon">⚡</span></div>
-					<label class="range-row"><span><b>Параллельные модели</b><output id="workers-value">2</output></span><input id="workers" type="range" min="1" max="8" step="1" value="2"><small>Сколько нейросетей играют одновременно.</small></label>
-					<label class="range-row"><span><b>Размер популяции</b><output id="population-value">120</output></span><input id="population" type="range" min="20" max="600" step="20" value="120"><small>Больше моделей — разнообразнее эволюция, но дольше поколение.</small></label>
+					<label class="range-row"><span><b>Параллельные модели</b><output id="workers-value">1</output></span><input id="workers" type="range" min="1" max="1" step="1" value="1" disabled><small>Временно закреплено: одна модель за раз.</small></label>
+					<label class="range-row"><span><b>Размер популяции</b><output id="population-value">10</output></span><input id="population" type="range" min="10" max="10" step="1" value="10" disabled><small>Временно закреплено: 10 моделей в поколении.</small></label>
 					<label class="range-row"><span><b>Партий на модель</b><output id="games-value">4</output></span><input id="games" type="range" min="1" max="20" step="1" value="4"><small>Количество игровых попыток для оценки каждой модели.</small></label>
 				</article>
 				<article class="panel">
