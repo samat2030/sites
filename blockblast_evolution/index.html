@@ -132,13 +132,38 @@
 
 		(async () => {
 			status.textContent = "Скачиваем приложение и JavaScript-файлы…";
+			const previousController = navigator.serviceWorker.controller;
 			const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+			const installing = registration.installing;
+
+			if (installing) {
+				await new Promise((resolve, reject) => {
+					const checkState = () => {
+						if (installing.state === "activated") {
+							installing.removeEventListener("statechange", checkState);
+							resolve();
+						} else if (installing.state === "redundant") {
+							installing.removeEventListener("statechange", checkState);
+							reject(new Error("Не удалось установить офлайн-кеш."));
+						}
+					};
+					installing.addEventListener("statechange", checkState);
+					checkState();
+				});
+			}
+
 			await navigator.serviceWorker.ready;
+			if (previousController && navigator.serviceWorker.controller !== previousController) {
+				location.reload();
+				return;
+			}
 
 			if (!navigator.serviceWorker.controller) {
 				status.textContent = "Подключаем офлайн-режим…";
 				await new Promise(resolve => {
-					navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+					const finish = () => resolve();
+					navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
+					setTimeout(finish, 2000);
 				});
 				location.reload();
 				return;
