@@ -1,1 +1,73 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10131d"><title>Block Blast Evolution Arena</title><link rel="stylesheet" href="style.css"><body><main><header><div><small>NEURAL EVOLUTION LAB</small><h1>Block Blast <em>Evolution Arena</em></h1></div><span id="db">IndexedDB…</span></header><nav><button data-tab="lab">Лаборатория</button><button data-tab="stats">Эволюция</button><button data-tab="models">Модели</button><button data-tab="settings">Настройки</button></nav><section id="lab" class="view"><article class="hero"><div><small>BATCH EVOLUTION</small><h2>Обучай. Наблюдай. Эволюционируй.</h2><p>Нейросети самостоятельно учатся играть. Каждый ход — результат инференции модели.</p><button id="start" class="primary">Начать обучение</button> <button id="pause" disabled>Пауза</button> <button id="stop" disabled>Остановить</button></div><b>8×8</b></article><div class="stats"><article>ПОКОЛЕНИЕ<strong id="gen">0</strong></article><article>СРЕДНИЙ FITNESS<strong id="fit">—</strong></article><article>ЛУЧШИЙ SCORE<strong id="best">0</strong></article><article>ПАРТИЙ<strong id="games">0</strong></article></div><div class="layout"><article><h3>Игровое поле</h3><p>Модель <b id="watch">—</b> · Score <b id="score">0</b> · Combo <b id="combo">0</b></p><div id="board"></div><div id="pieces"></div><p id="state">Ожидание запуска</p></article><article><h3>Обучение</h3><progress id="progress" value="0" max="100"></progress><p id="progress-text">Нет активного поколения</p><p>Workers: <b id="active">0</b></p><p>Invalid moves: <b id="invalid">0</b></p></article></div></section><section id="stats" class="view hidden"><h2>История поколений</h2><div id="history"></div></section><section id="models" class="view hidden"><h2>Менеджер моделей</h2><button id="import">Импорт JSON</button><input id="file" type="file" accept="application/json" hidden><div id="model-list"></div></section><section id="settings" class="view hidden"><h2>Настройки</h2><form id="config"><label>Популяция<input name="population" type="number" min="2" max="10000" value="1000"></label><label>Workers<input name="workers" type="number" min="1" max="16" value="4"></label><label>Мутация<input name="mutation" type="number" min=".0001" max="2" step=".01" value=".05"></label><label>Партий на модель<input name="games" type="number" min="1" max="100" value="10"></label><label>Элитизм %<input name="elite" type="number" min="1" max="90" value="10"></label><label>Seed<input name="seed" placeholder="пусто = случайный"></label><label>Штраф invalid<input name="penalty" type="number" min="100" value="10000"></label><button class="primary">Сохранить</button></form></section><footer>BBEA · Локальное обучение · IndexedDB</footer></main><script type="module" src="main.js"></script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+	<meta name="theme-color" content="#111827">
+	<title>Block Blast Evolution Arena</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<main class="app">
+		<section id="home" class="screen home-screen">
+			<div class="topline"><span class="brand-mark">B<span>+</span></span><span class="eyebrow">NEURAL GAME ARENA</span></div>
+			<div class="home-content">
+				<div class="logo-wrap">
+					<div class="logo-board" aria-hidden="true">
+						<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+					</div>
+					<p class="eyebrow">EVOLUTION PROJECT</p>
+					<h1>BLOCK BLAST<br><span>EVOLUTION ARENA</span></h1>
+					<p class="subtitle">Смотри, как искусственный интеллект<br class="desktop-only"> учится собирать идеальные комбинации.</p>
+				</div>
+				<div class="home-actions">
+					<button id="start" class="btn btn-primary"><span>▶</span> Начать игру</button>
+					<button id="open-settings" class="btn btn-secondary"><span>⚙</span> Настройки</button>
+				</div>
+			</div>
+			<div class="home-footer"><span><i class="live-dot"></i> AI READY</span><span>8 × 8 · NEURAL NETWORK</span></div>
+		</section>
+
+		<section id="settings" class="screen settings-screen hidden">
+			<header class="screen-header"><button class="icon-btn" data-back="home" aria-label="Назад">←</button><div><p class="eyebrow">КОНФИГУРАЦИЯ</p><h2>Настройки</h2></div><span class="header-spacer"></span></header>
+			<div class="settings-scroll">
+				<article class="panel">
+					<div class="panel-heading"><div><p class="eyebrow">ПРОИЗВОДИТЕЛЬНОСТЬ</p><h3>Ресурсы обучения</h3></div><span class="panel-icon">⚡</span></div>
+					<label class="range-row"><span><b>Параллельные модели</b><output id="workers-value">2</output></span><input id="workers" type="range" min="1" max="8" step="1" value="2"><small>Сколько нейросетей играют одновременно.</small></label>
+					<label class="range-row"><span><b>Размер популяции</b><output id="population-value">120</output></span><input id="population" type="range" min="20" max="600" step="20" value="120"><small>Больше моделей — разнообразнее эволюция, но дольше поколение.</small></label>
+					<label class="range-row"><span><b>Партий на модель</b><output id="games-value">4</output></span><input id="games" type="range" min="1" max="20" step="1" value="4"><small>Количество игровых попыток для оценки каждой модели.</small></label>
+				</article>
+				<article class="panel">
+					<div class="panel-heading"><div><p class="eyebrow">ЭВОЛЮЦИЯ</p><h3>Поведение ИИ</h3></div><span class="panel-icon">🧬</span></div>
+					<label class="range-row"><span><b>Сила мутации</b><output id="mutation-value">0.05</output></span><input id="mutation" type="range" min="0.01" max="0.20" step="0.01" value="0.05"><small>Насколько сильно изменяются веса нейросетей.</small></label>
+					<label class="range-row"><span><b>Элитизм</b><output id="elite-value">10%</output></span><input id="elite" type="range" min="2" max="30" step="1" value="10"><small>Доля лучших моделей, которые сохраняются без изменений.</small></label>
+					<label class="range-row"><span><b>Начальное зерно</b><input id="seed" class="text-input" type="number" placeholder="Случайное"></span><small>Одинаковое число позволяет повторить последовательность фигур.</small></label>
+				</article>
+				<article class="panel hardware-panel">
+					<div class="panel-heading"><div><p class="eyebrow">АВТОАНАЛИЗ УСТРОЙСТВА</p><h3>Рекомендации для твоего железа</h3></div><span class="panel-icon">✦</span></div>
+					<div class="device-info"><span class="device-dot"></span><div><b id="device-title">Анализ устройства…</b><small id="device-subtitle">Подбираем безопасные параметры</small></div></div>
+					<p id="recommendation" class="recommendation">Рекомендации появятся после анализа устройства.</p>
+					<button id="apply-recommended" class="btn btn-small">Применить рекомендации</button>
+					<p class="fine-print">Оценка приблизительная. Обучение выполняется локально в браузере и может нагревать устройство.</p>
+				</article>
+				<button id="save-settings" class="btn btn-primary save-btn">Сохранить настройки</button>
+			</div>
+		</section>
+
+		<section id="game" class="screen game-screen hidden">
+			<header class="game-header"><button id="back-game" class="icon-btn" aria-label="Прервать игру">←</button><div class="game-brand"><span class="brand-mark small-mark">B<span>+</span></span><div><b>BLOCK BLAST</b><small>EVOLUTION ARENA</small></div></div><div class="ai-status"><i class="live-dot"></i><span>ИИ ИГРАЕТ</span></div></header>
+			<div class="game-content">
+				<div class="score-strip"><div><small>СЧЁТ</small><strong id="score">0</strong></div><div><small>РЕКОРД ИИ</small><strong id="best">0</strong></div><div><small>ПОКОЛЕНИЕ</small><strong id="generation">0</strong></div></div>
+				<div class="board-wrap"><div id="board" class="board" aria-label="Игровое поле 8 на 8"></div><div id="clear-flash" class="clear-flash"></div></div>
+				<div class="combo-line"><span id="combo-label">ГОТОВ К ХОДУ</span><span id="combo">COMBO ×0</span></div>
+				<div class="pieces-area"><div class="pieces-title"><span>СЛЕДУЮЩИЕ ФИГУРЫ</span><span class="thinking" id="thinking">ИИ АНАЛИЗИРУЕТ</span></div><div id="pieces" class="pieces"></div></div>
+				<div class="game-progress"><div><span>ЭВОЛЮЦИОННЫЙ ЦИКЛ</span><b id="progress-text">Подготовка…</b></div><progress id="progress" max="100" value="0"></progress></div>
+				<div id="state" class="state-line">Нейросеть готовится к первому ходу…</div>
+			</div>
+			<button id="interrupt" class="interrupt-btn">Прервать игру <span>↗</span></button>
+		</section>
+	</main>
+	<div id="confirm-overlay" class="overlay hidden"><div class="confirm-card"><div class="confirm-icon">Ⅱ</div><h3>Прервать обучение?</h3><p>Текущая партия остановится. Лучшие модели и результаты поколений останутся сохранены.</p><div class="confirm-actions"><button id="continue-game" class="btn btn-secondary">Продолжить</button><button id="confirm-stop" class="btn btn-danger">Прервать</button></div></div></div>
+	<script type="module" src="main.js"></script>
+</body>
+</html>
