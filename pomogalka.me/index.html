@@ -34,8 +34,17 @@ function manual(data){
     return null
 }
 function entries(b){
-    try{const m=manual(b.data);if(m!==null)return m;const out=[];for(const group of groups(b))for(const values of combos(group)){const fmt=b.numberFormat||Object.keys(values).map(k=>"{"+k+"}").join(" ");out.push({number:fmt.replace(/\{([^{}]+)\}/g,(x,k)=>values[k]?.raw??"").trim(),values})}return out}
-    catch(e){error("Ошибка параметров: "+e.message);return []}
+    try{
+        const m=manual(b.data);
+        if(m!==null)return m;
+        if(!b.params||!Object.keys(b.params).length)return [{number:String(b.number??"1"),data:b.data}];
+        const out=[];
+        for(const group of groups(b))for(const values of combos(group)){
+            const fmt=b.numberFormat||Object.keys(values).map(k=>"{"+k+"}").join(" ");
+            out.push({number:fmt.replace(/\{([^{}]+)\}/g,(x,k)=>values[k]?.raw??"").trim(),values});
+        }
+        return out;
+    }catch(e){error("Ошибка параметров: "+e.message);return []}
 }
 function resolve(template,values,b){
     const all={...(b.vars||{}),...(values||{})};
