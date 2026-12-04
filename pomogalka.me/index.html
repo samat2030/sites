@@ -35,6 +35,7 @@ function manual(data){
 }
 function entries(b){
     try{
+        if(b.content==="imgs"&&Array.isArray(b.data)&&b.data.every(item=>typeof item==="string"))return [{number:String(b.number??"1"),data:b.data}];
         const m=manual(b.data);
         if(m!==null)return m;
         if(!b.params||!Object.keys(b.params).length)return [{number:String(b.number??"1"),data:b.data}];
