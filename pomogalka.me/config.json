@@ -1,0 +1,45 @@
+{
+    "books": [
+        {
+            "class": 7,
+            "subject": "Алгебра",
+            "name": "Макарычев (2023)",
+            "slug": "7-klass-makarychev-2023",
+            "num": {
+                "{N}": "1...500"
+            },
+            "url": "https://pomogalka.me/img/{slug}/{n}.png"
+        },
+        {
+            "class": 8,
+            "subject": "Алгебра",
+            "name": "Макарычев (2023)",
+            "slug": "8-klass-makarychev-2023",
+            "num": {
+                "{N}": "1...1340"
+            },
+            "url": "https://pomogalka.me/img/{slug}/{n}.png"
+        },
+        {
+            "class": 8,
+            "subject": "Геометрия",
+            "name": "Атанасян (2023)",
+            "slug": "8-klass-atanasyan-2023",
+            "num": {
+                "{N}": "1...625",
+                "zadanai-v-konza-{N}": "1"
+            },
+            "url": "https://pomogalka.me/img/8-klass-atanasyan-2023/{n}.png"
+        },
+        {
+            "class": 9,
+            "subject": "Алгебра",
+            "name": "Макарычев (2023)",
+            "slug": "9-klass-makarychev-2023",
+            "num": {
+                "{N}": "1...500"
+            },
+            "url": "https://pomogalka.me/img/{slug}/{n}.png"
+        }
+    ]
+}
