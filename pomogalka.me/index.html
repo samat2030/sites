@@ -1,365 +1,59 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=0">
-    <title>pomogalka.me</title>
-    <style>
-        :root {
-            --bg: #000000;
-            --text: #e0e0e0;
-            --header: #111111;
-            --border: #333333;
-            --input: #1b1b1b;
-            --button: #222222;
-            --button-hover: #333333;
-            --error: #ff6b6b;
-        }
-        * { box-sizing: border-box; }
-        body, html {
-            width: 100%;
-            min-height: 100vh;
-            padding: 0;
-            margin: 0;
-            overflow-x: hidden;
-            font-family: Arial, sans-serif;
-            background: #000000;
-            color: var(--text);
-        }
-        .header {
-            padding: 10px;
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            background: var(--header);
-            border-bottom: 1px solid var(--border);
-        }
-        .select {
-            flex: 1;
-            min-width: 130px;
-            padding: 8px;
-            background: var(--input);
-            color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: 4px;
-        }
-        .number {
-            width: 100px;
-            min-width: 80px;
-            padding: 8px;
-            background: var(--input);
-            color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: 4px;
-        }
-        .button {
-            padding: 8px 16px;
-            cursor: pointer;
-            background: var(--button);
-            color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: 4px;
-        }
-        .button:hover { background: var(--button-hover); }
-        .content {
-            width: 100%;
-            padding: 10px;
-            text-align: center;
-        }
-        .solution {
-            max-width: 98vw;
-            width: 100%;
-            height: auto;
-        }
-        .error {
-            color: var(--error);
-            display: none;
-            margin-top: 20px;
-        }
-        dialog {
-            width: min(90vw, 450px);
-            max-height: 80vh;
-            padding: 16px;
-            color: var(--text);
-            background: #111111;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-        }
-        dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
-        .dialog-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 15px;
-        }
-        .dialog-title {
-            font-size: 18px;
-            font-weight: bold;
-        }
-        .numbers {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
-            gap: 8px;
-            overflow-y: auto;
-            max-height: 60vh;
-        }
-        .number-button {
-            min-height: 42px;
-            padding: 5px;
-            overflow-wrap: anywhere;
-            cursor: pointer;
-            color: var(--text);
-            background: var(--button);
-            border: 1px solid var(--border);
-            border-radius: 4px;
-        }
-        .number-button:hover { background: var(--button-hover); }
-        .empty {
-            color: #999999;
-            text-align: center;
-            padding: 15px;
-        }
-        @media (max-width: 500px) {
-            .select { flex-basis: 100%; }
-            .number { flex: 1; }
-        }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <select class="select" id="classSelect"></select>
-        <select class="select" id="subjectSelect"></select>
-        <select class="select" id="bookSelect"></select>
-        <input type="text" class="number" id="numberInput" value="1" placeholder="Номер">
-        <button class="button" id="numbersBtn">Номера</button>
-        <button class="button" id="findBtn">Найти</button>
-    </div>
-
-    <dialog id="numbersDialog">
-        <div class="dialog-header">
-            <span class="dialog-title">Выберите номер</span>
-            <button class="button" id="closeDialog">✕</button>
-        </div>
-        <div class="numbers" id="numbersList"></div>
-    </dialog>
-
-    <div class="content">
-        <img class="solution" id="solution" alt="Решение">
-        <p class="error" id="errorText">Изображение не найдено. Проверьте учебник или номер.</p>
-    </div>
-
-    <script>
-        const classSelect = document.getElementById("classSelect");
-        const subjectSelect = document.getElementById("subjectSelect");
-        const bookSelect = document.getElementById("bookSelect");
-        const numberInput = document.getElementById("numberInput");
-        const img = document.getElementById("solution");
-        const errorText = document.getElementById("errorText");
-        const numbersBtn = document.getElementById("numbersBtn");
-        const numbersDialog = document.getElementById("numbersDialog");
-        const numbersList = document.getElementById("numbersList");
-        const closeDialog = document.getElementById("closeDialog");
-        const findBtn = document.getElementById("findBtn");
-
-        let database = [];
-
-        async function loadConfig() {
-            try {
-                const response = await fetch("./config.json");
-                if (!response.ok) throw new Error("HTTP " + response.status);
-
-                const config = await response.json();
-                if (!Array.isArray(config.books)) throw new Error("Invalid config.json");
-
-                database = config.books;
-                updateClasses();
-            } catch (error) {
-                console.error("Config error:", error);
-                errorText.textContent = "Не удалось загрузить config.json";
-                errorText.style.display = "block";
-            }
-        }
-
-        function getCurrentBook() {
-            return database.find(book =>
-                String(book.class) === classSelect.value &&
-                book.subject === subjectSelect.value &&
-                book.name === bookSelect.value &&
-                book.slug === bookSelect.dataset.slug
-            ) || null;
-        }
-
-        function fillSelect(select, values) {
-            select.innerHTML = "";
-            values.forEach(value => {
-                const option = document.createElement("option");
-                option.value = value;
-                option.textContent = value;
-                select.appendChild(option);
-            });
-        }
-
-        function unique(values) {
-            return [...new Set(values)];
-        }
-
-        function updateClasses() {
-            const classes = unique(database.map(book => String(book.class)))
-                .sort((a, b) => Number(a) - Number(b));
-
-            fillSelect(classSelect, classes);
-            classSelect.selectedIndex = 0;
-            updateSubjects();
-        }
-
-        function updateSubjects() {
-            const subjects = unique(
-                database
-                    .filter(book => String(book.class) === classSelect.value)
-                    .map(book => book.subject)
-            );
-
-            fillSelect(subjectSelect, subjects);
-            updateBooks();
-        }
-
-        function updateBooks() {
-            const books = database.filter(book =>
-                String(book.class) === classSelect.value &&
-                book.subject === subjectSelect.value
-            );
-
-            bookSelect.innerHTML = "";
-
-            books.forEach(book => {
-                const option = document.createElement("option");
-                option.value = book.name;
-                option.textContent = book.name;
-                option.dataset.slug = book.slug;
-                bookSelect.appendChild(option);
-            });
-
-            if (books.length > 0) {
-                bookSelect.dataset.slug = books[0].slug;
-                const numbers = generateNumbers(books[0]);
-                numberInput.value = numbers.length > 0 ? numbers[0].value : "";
-                up();
-            } else {
-                bookSelect.dataset.slug = "";
-                numberInput.value = "";
-                img.removeAttribute("src");
-                img.style.display = "none";
-            }
-        }
-
-        function updateCurrentBook() {
-            const selected = bookSelect.options[bookSelect.selectedIndex];
-            if (!selected) return;
-
-            bookSelect.dataset.slug = selected.dataset.slug;
-            const book = getCurrentBook();
-            if (!book) return;
-
-            const numbers = generateNumbers(book);
-            numberInput.value = numbers.length > 0 ? numbers[0].value : "";
-            up();
-        }
-
-        function generateNumbers(book) {
-            const result = [];
-            if (!book.num || typeof book.num !== "object") return result;
-
-            for (const [template, range] of Object.entries(book.num)) {
-                const parts = String(range).split("...");
-                const start = Number(parts[0]);
-                const end = parts.length > 1 ? Number(parts[1]) : start;
-
-                if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
-                    continue;
-                }
-
-                for (let i = start; i <= end; i++) {
-                    const value = template.replaceAll("{N}", String(i));
-                    result.push({ label: value, value: value });
-                }
-            }
-
-            return result;
-        }
-
-        function up() {
-            const book = getCurrentBook();
-            if (!book) return;
-
-            const num = numberInput.value.trim();
-            if (!num) return;
-
-            const template = book.url || "https://pomogalka.me/img/{slug}/{n}.png";
-            const url = template
-                .replaceAll("{slug}", encodeURIComponent(book.slug || ""))
-                .replaceAll("{n}", encodeURIComponent(num));
-
-            errorText.style.display = "none";
-            img.style.display = "inline-block";
-            img.src = url;
-            console.log(url);
-        }
-
-        function showError() {
-            img.style.display = "none";
-            errorText.style.display = "block";
-        }
-
-        img.addEventListener("error", showError);
-        img.addEventListener("load", () => {
-            errorText.style.display = "none";
-            img.style.display = "inline-block";
-        });
-
-        function openNumbersDialog() {
-            const book = getCurrentBook();
-            if (!book) return;
-
-            numbersList.innerHTML = "";
-            const numbers = generateNumbers(book);
-
-            if (numbers.length === 0) {
-                const message = document.createElement("div");
-                message.className = "empty";
-                message.textContent = "Номера не добавлены";
-                numbersList.appendChild(message);
-            } else {
-                numbers.forEach(item => {
-                    const button = document.createElement("button");
-                    button.className = "number-button";
-                    button.textContent = item.label;
-
-                    button.addEventListener("click", () => {
-                        numberInput.value = item.value;
-                        numbersDialog.close();
-                        up();
-                    });
-
-                    numbersList.appendChild(button);
-                });
-            }
-
-            numbersDialog.showModal();
-        }
-
-        classSelect.addEventListener("change", updateSubjects);
-        subjectSelect.addEventListener("change", updateBooks);
-        bookSelect.addEventListener("change", updateCurrentBook);
-        numbersBtn.addEventListener("click", openNumbersDialog);
-        findBtn.addEventListener("click", up);
-        closeDialog.addEventListener("click", () => numbersDialog.close());
-
-        numberInput.addEventListener("keydown", event => {
-            if (event.key === "Enter") up();
-        });
-
-        loadConfig();
-    </script>
-</body>
-</html>
+<!doctype html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><title>Pomogalka</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#000;color:#e0e0e0;font:16px Arial}header{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:#111;border-bottom:1px solid #333}select,input,button{min-height:40px;padding:8px 10px;background:#1b1b1b;color:#e0e0e0;border:1px solid #333;border-radius:4px;font:inherit}select{flex:1 1 140px;min-width:0}input{flex:1 1 80px;min-width:70px}button{cursor:pointer}main{padding:12px;text-align:center;overflow-wrap:anywhere}.images{display:flex;flex-direction:column;align-items:center;gap:10px}img{display:block;max-width:100%;height:auto;margin:auto}.text-content,.markdown-content{max-width:950px;margin:auto;text-align:left;overflow-wrap:anywhere}.text-content{white-space:pre-wrap}.markdown-content a{color:#8ab4f8}.error{color:#ff6868}dialog{width:min(92vw,560px);max-height:82vh;background:#111;color:#eee;border:1px solid #333;border-radius:6px}dialog::backdrop{background:#000c}.dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.numbers{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;max-height:68vh;overflow:auto}.number-button{overflow-wrap:anywhere}@media(max-width:520px){select{flex-basis:100%}}
+</style></head><body>
+<header><select id="class" aria-label="Класс"></select><select id="subject" aria-label="Предмет"></select><select id="book" aria-label="Учебник"></select><input id="number" placeholder="Номер" autocomplete="off"><button id="numbersBtn">Номера</button><button id="findBtn">Найти</button></header>
+<dialog id="dialog"><div class="dialog-head"><b>Выберите номер</b><button id="closeBtn">✕</button></div><div id="numbers" class="numbers"></div></dialog><main id="content"></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),cls=$("class"),subject=$("subject"),bookSelect=$("book"),number=$("number"),content=$("content"),dialog=$("dialog"),numbers=$("numbers");
+let books=[],book=null;
+function error(message){content.replaceChildren();const p=document.createElement("p");p.className="error";p.textContent=message;content.append(p)}
+function options(select,values){select.replaceChildren();for(const value of values){const o=document.createElement("option");o.value=String(value);o.textContent=String(value);select.append(o)}}
+async function init(){try{const r=await fetch("./config.json",{cache:"no-cache"});if(!r.ok)throw Error("HTTP "+r.status);const c=await r.json();if(!Array.isArray(c.books))throw Error("Ожидался массив books");books=c.books.map((b,i)=>({...b,_i:i}));options(cls,[...new Set(books.map(b=>b.class))].sort((a,b)=>a-b));fillSubjects()}catch(e){error("Ошибка config.json: "+e.message)}}
+function fillSubjects(){options(subject,[...new Set(books.filter(b=>String(b.class)===cls.value).map(b=>b.subject))]);fillBooks()}
+function fillBooks(){const list=books.filter(b=>String(b.class)===cls.value&&b.subject===subject.value);bookSelect.replaceChildren();for(const b of list){const o=document.createElement("option");o.value=b._i;o.textContent=b.name;bookSelect.append(o)}selectBook()}
+function selectBook(){book=books[Number(bookSelect.value)]||null;if(!book){number.value="";content.replaceChildren();return}const e=entries(book);number.value=e[0]?.number||"";render()}
+function varName(n){return String(n).replace(/^\{|\}$/g,"")}
+function expand(spec){
+    if(spec&&typeof spec==="object"&&!Array.isArray(spec)){const vals=expand(spec.values??spec.range??[]),map=spec.map||{};return vals.map(v=>({raw:v.raw,mapped:Object.hasOwn(map,v.raw)?String(map[v.raw]):v.mapped}))}
+    if(Array.isArray(spec))return spec.flatMap(expand);
+    if(typeof spec==="number")return [{raw:String(spec),mapped:String(spec)}];
+    const s=String(spec??"").trim();if(!s)return [];
+    const m=s.match(/^(-?\d+)\.\.\.(-?\d+)(?:\.\.\.(\d+))?$/);
+    if(m){const a=+m[1],z=+m[2],step=(+(m[3]||1))*(a<=z?1:-1),count=Math.floor(Math.abs((z-a)/step))+1;if(count>10000)throw Error("Диапазон больше 10000");return Array.from({length:count},(_,i)=>({raw:String(a+i*step),mapped:String(a+i*step)}))}
+    if(s.includes(","))return s.split(",").map(x=>x.trim()).filter(Boolean).map(x=>({raw:x,mapped:x}));
+    return [{raw:s,mapped:s}]
+}
+function groups(b){return Array.isArray(b.params)?b.params:[b.params||{}]}
+function combos(group){let out=[{}];for(const [key,spec] of Object.entries(group)){const next=[];for(const old of out)for(const value of expand(spec))next.push({...old,[varName(key)]:value});out=next;if(out.length>20000)throw Error("Более 20000 комбинаций")}return out}
+function manual(data){
+    if(Array.isArray(data)){const out=[];for(const item of data){if(!item||typeof item!=="object")continue;if("number" in item)out.push({number:String(item.number),data:item.data});else for(const [n,v] of Object.entries(item))out.push({number:String(n),data:v})}return out}
+    if(data&&typeof data==="object")return Object.entries(data).map(([n,v])=>({number:n,data:v}));
+    return null
+}
+function entries(b){
+    try{const m=manual(b.data);if(m!==null)return m;const out=[];for(const group of groups(b))for(const values of combos(group)){const fmt=b.numberFormat||Object.keys(values).map(k=>"{"+k+"}").join(" ");out.push({number:fmt.replace(/\{([^{}]+)\}/g,(x,k)=>values[k]?.raw??"").trim(),values})}return out}
+    catch(e){error("Ошибка параметров: "+e.message);return []}
+}
+function resolve(template,values,b){
+    const all={...(b.vars||{}),...(values||{})};
+    return String(template).replace(/\{([^{}]+)\}/g,(match,key)=>{key=varName(key);if(!Object.hasOwn(all,key))return match;const v=all[key];return encodeURIComponent(String(v&&typeof v==="object"&&"mapped" in v?v.mapped:v))})
+}
+function selected(){return entries(book).find(e=>e.number===number.value.trim())||null}
+function dataFor(b,e){if(e.data!==undefined)return e.data;if(typeof b.data==="string")return resolve(b.data,e.values,b);if(b.data&&typeof b.data==="object")return b.data[e.number]??null;return null}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function markdown(s){return escapeHTML(s).replace(/^###### (.+)$/gm,"<h6>$1</h6>").replace(/^##### (.+)$/gm,"<h5>$1</h5>").replace(/^#### (.+)$/gm,"<h4>$1</h4>").replace(/^### (.+)$/gm,"<h3>$1</h3>").replace(/^## (.+)$/gm,"<h2>$1</h2>").replace(/^# (.+)$/gm,"<h1>$1</h1>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>").replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>").replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\n/g,"<br>")}
+async function render(){
+    if(!book)return;const e=selected();if(!e){error("Такого номера нет в конфигурации.");return}const data=dataFor(book,e);if(data==null){error("Для этого номера не задано data.");return}
+    content.replaceChildren();const type=book.content||"img";
+    try{
+        if(type==="img"||type==="imgs"){const wrap=document.createElement("div");if(type==="imgs")wrap.className="images";for(const url of (type==="imgs"?(Array.isArray(data)?data:[data]):[data])){const img=document.createElement("img");img.alt="Решение";img.src=String(url);img.onerror=()=>{img.alt="Не удалось загрузить изображение";img.className="error"};wrap.append(img)}content.append(wrap);return}
+        if(type==="text"||type==="markdown"){let source;if(typeof data==="string"&&/^https?:\/\//i.test(data)){const r=await fetch(data);if(!r.ok)throw Error("HTTP "+r.status);source=await r.text()}else source=typeof data==="string"?data:JSON.stringify(data,null,4);const div=document.createElement("div");div.className=type==="text"?"text-content":"markdown-content";div.innerHTML=type==="text"?escapeHTML(source).replace(/\n/g,"<br>"):markdown(source);content.append(div);return}
+        error("Неизвестный content: "+type)
+    }catch(e){error("Ошибка загрузки: "+e.message)}
+}
+function openNumbers(){if(!book)return;numbers.replaceChildren();const list=entries(book);if(!list.length){numbers.textContent="Номера не заданы"}else for(const e of list){const btn=document.createElement("button");btn.className="number-button";btn.textContent=e.number;btn.onclick=()=>{number.value=e.number;dialog.close();render()};numbers.append(btn)}dialog.showModal()}
+cls.onchange=fillSubjects;subject.onchange=fillBooks;bookSelect.onchange=selectBook;$("numbersBtn").onclick=openNumbers;$("findBtn").onclick=render;$("closeBtn").onclick=()=>dialog.close();number.onkeydown=e=>{if(e.key==="Enter")render()};init();
+</script></body></html>
