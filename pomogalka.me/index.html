@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>pomogalka.me</title>
+    <style>
+        :root {
+            --bg: #000000;
+            --text: #e0e0e0;
+            --header: #111111;
+            --border: #333333;
+            --input: #1b1b1b;
+            --button: #222222;
+            --button-hover: #333333;
+            --error: #ff6b6b;
+        }
+        * { box-sizing: border-box; }
+        body, html {
+            width: 100%;
+            min-height: 100vh;
+            padding: 0;
+            margin: 0;
+            overflow-x: hidden;
+            font-family: Arial, sans-serif;
+            background: #000000;
+            color: var(--text);
+        }
+        .header {
+            padding: 10px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            background: var(--header);
+            border-bottom: 1px solid var(--border);
+        }
+        .select {
+            flex: 1;
+            min-width: 130px;
+            padding: 8px;
+            background: var(--input);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        .number {
+            width: 100px;
+            min-width: 80px;
+            padding: 8px;
+            background: var(--input);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        .button {
+            padding: 8px 16px;
+            cursor: pointer;
+            background: var(--button);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        .button:hover { background: var(--button-hover); }
+        .content {
+            width: 100%;
+            padding: 10px;
+            text-align: center;
+        }
+        .solution {
+            max-width: 98vw;
+            width: 100%;
+            height: auto;
+        }
+        .error {
+            color: var(--error);
+            display: none;
+            margin-top: 20px;
+        }
+        dialog {
+            width: min(90vw, 450px);
+            max-height: 80vh;
+            padding: 16px;
+            color: var(--text);
+            background: #111111;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+        dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
+        .dialog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .dialog-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .numbers {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
+            gap: 8px;
+            overflow-y: auto;
+            max-height: 60vh;
+        }
+        .number-button {
+            min-height: 42px;
+            padding: 5px;
+            overflow-wrap: anywhere;
+            cursor: pointer;
+            color: var(--text);
+            background: var(--button);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        .number-button:hover { background: var(--button-hover); }
+        .empty {
+            color: #999999;
+            text-align: center;
+            padding: 15px;
+        }
+        @media (max-width: 500px) {
+            .select { flex-basis: 100%; }
+            .number { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <select class="select" id="classSelect"></select>
+        <select class="select" id="subjectSelect"></select>
+        <select class="select" id="bookSelect"></select>
+        <input type="text" class="number" id="numberInput" value="1" placeholder="Номер">
+        <button class="button" id="numbersBtn">Номера</button>
+        <button class="button" id="findBtn">Найти</button>
+    </div>
+
+    <dialog id="numbersDialog">
+        <div class="dialog-header">
+            <span class="dialog-title">Выберите номер</span>
+            <button class="button" id="closeDialog">✕</button>
+        </div>
+        <div class="numbers" id="numbersList"></div>
+    </dialog>
+
+    <div class="content">
+        <img class="solution" id="solution" alt="Решение">
+        <p class="error" id="errorText">Изображение не найдено. Проверьте учебник или номер.</p>
+    </div>
+
+    <script>
+        const classSelect = document.getElementById("classSelect");
+        const subjectSelect = document.getElementById("subjectSelect");
+        const bookSelect = document.getElementById("bookSelect");
+        const numberInput = document.getElementById("numberInput");
+        const img = document.getElementById("solution");
+        const errorText = document.getElementById("errorText");
+        const numbersBtn = document.getElementById("numbersBtn");
+        const numbersDialog = document.getElementById("numbersDialog");
+        const numbersList = document.getElementById("numbersList");
+        const closeDialog = document.getElementById("closeDialog");
+        const findBtn = document.getElementById("findBtn");
+
+        let database = [];
+
+        async function loadConfig() {
+            try {
+                const response = await fetch("./config.json");
+                if (!response.ok) throw new Error("HTTP " + response.status);
+
+                const config = await response.json();
+                if (!Array.isArray(config.books)) throw new Error("Invalid config.json");
+
+                database = config.books;
+                updateClasses();
+            } catch (error) {
+                console.error("Config error:", error);
+                errorText.textContent = "Не удалось загрузить config.json";
+                errorText.style.display = "block";
+            }
+        }
+
+        function getCurrentBook() {
+            return database.find(book =>
+                String(book.class) === classSelect.value &&
+                book.subject === subjectSelect.value &&
+                book.name === bookSelect.value &&
+                book.slug === bookSelect.dataset.slug
+            ) || null;
+        }
+
+        function fillSelect(select, values) {
+            select.innerHTML = "";
+            values.forEach(value => {
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = value;
+                select.appendChild(option);
+            });
+        }
+
+        function unique(values) {
+            return [...new Set(values)];
+        }
+
+        function updateClasses() {
+            const classes = unique(database.map(book => String(book.class)))
+                .sort((a, b) => Number(a) - Number(b));
+
+            fillSelect(classSelect, classes);
+            classSelect.selectedIndex = 0;
+            updateSubjects();
+        }
+
+        function updateSubjects() {
+            const subjects = unique(
+                database
+                    .filter(book => String(book.class) === classSelect.value)
+                    .map(book => book.subject)
+            );
+
+            fillSelect(subjectSelect, subjects);
+            updateBooks();
+        }
+
+        function updateBooks() {
+            const books = database.filter(book =>
+                String(book.class) === classSelect.value &&
+                book.subject === subjectSelect.value
+            );
+
+            bookSelect.innerHTML = "";
+
+            books.forEach(book => {
+                const option = document.createElement("option");
+                option.value = book.name;
+                option.textContent = book.name;
+                option.dataset.slug = book.slug;
+                bookSelect.appendChild(option);
+            });
+
+            if (books.length > 0) {
+                bookSelect.dataset.slug = books[0].slug;
+                const numbers = generateNumbers(books[0]);
+                numberInput.value = numbers.length > 0 ? numbers[0].value : "";
+                up();
+            } else {
+                bookSelect.dataset.slug = "";
+                numberInput.value = "";
+                img.removeAttribute("src");
+                img.style.display = "none";
+            }
+        }
+
+        function updateCurrentBook() {
+            const selected = bookSelect.options[bookSelect.selectedIndex];
+            if (!selected) return;
+
+            bookSelect.dataset.slug = selected.dataset.slug;
+            const book = getCurrentBook();
+            if (!book) return;
+
+            const numbers = generateNumbers(book);
+            numberInput.value = numbers.length > 0 ? numbers[0].value : "";
+            up();
+        }
+
+        function generateNumbers(book) {
+            const result = [];
+            if (!book.num || typeof book.num !== "object") return result;
+
+            for (const [template, range] of Object.entries(book.num)) {
+                const parts = String(range).split("...");
+                const start = Number(parts[0]);
+                const end = parts.length > 1 ? Number(parts[1]) : start;
+
+                if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
+                    continue;
+                }
+
+                for (let i = start; i <= end; i++) {
+                    const value = template.replaceAll("{N}", String(i));
+                    result.push({ label: value, value: value });
+                }
+            }
+
+            return result;
+        }
+
+        function up() {
+            const book = getCurrentBook();
+            if (!book) return;
+
+            const num = numberInput.value.trim();
+            if (!num) return;
+
+            const template = book.url || "https://pomogalka.me/img/{slug}/{n}.png";
+            const url = template
+                .replaceAll("{slug}", encodeURIComponent(book.slug || ""))
+                .replaceAll("{n}", encodeURIComponent(num));
+
+            errorText.style.display = "none";
+            img.style.display = "inline-block";
+            img.src = url;
+            console.log(url);
+        }
+
+        function showError() {
+            img.style.display = "none";
+            errorText.style.display = "block";
+        }
+
+        img.addEventListener("error", showError);
+        img.addEventListener("load", () => {
+            errorText.style.display = "none";
+            img.style.display = "inline-block";
+        });
+
+        function openNumbersDialog() {
+            const book = getCurrentBook();
+            if (!book) return;
+
+            numbersList.innerHTML = "";
+            const numbers = generateNumbers(book);
+
+            if (numbers.length === 0) {
+                const message = document.createElement("div");
+                message.className = "empty";
+                message.textContent = "Номера не добавлены";
+                numbersList.appendChild(message);
+            } else {
+                numbers.forEach(item => {
+                    const button = document.createElement("button");
+                    button.className = "number-button";
+                    button.textContent = item.label;
+
+                    button.addEventListener("click", () => {
+                        numberInput.value = item.value;
+                        numbersDialog.close();
+                        up();
+                    });
+
+                    numbersList.appendChild(button);
+                });
+            }
+
+            numbersDialog.showModal();
+        }
+
+        classSelect.addEventListener("change", updateSubjects);
+        subjectSelect.addEventListener("change", updateBooks);
+        bookSelect.addEventListener("change", updateCurrentBook);
+        numbersBtn.addEventListener("click", openNumbersDialog);
+        findBtn.addEventListener("click", up);
+        closeDialog.addEventListener("click", () => numbersDialog.close());
+
+        numberInput.addEventListener("keydown", event => {
+            if (event.key === "Enter") up();
+        });
+
+        loadConfig();
+    </script>
+</body>
+</html>
