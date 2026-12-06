@@ -3,133 +3,35 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#111111">
-    <meta name="description" content="Добавить сервер NotFriendlyAnarchy в Minecraft Bedrock Edition.">
-    <title>NotFriendlyAnarchy — Minecraft Bedrock</title>
+    <title>Открытие Minecraft...</title>
     <style>
-        :root {
-            color-scheme: dark;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            background: #111;
-            color: #f5f5f5;
-        }
-        * { box-sizing: border-box; }
         body {
-            min-height: 100vh;
-            margin: 0;
-            display: grid;
-            place-items: center;
-            padding: 24px;
+            margin: 16px;
+            font-family: sans-serif;
+            background: #fff;
+            color: #111;
         }
-        main {
-            width: min(100%, 520px);
-            padding: 36px;
-            border: 1px solid #333;
-            border-radius: 18px;
-            background: #191919;
-        }
-        .tag {
-            display: inline-block;
-            padding: 6px 10px;
-            border: 1px solid #444;
-            border-radius: 999px;
-            color: #bbb;
-            font-size: 12px;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-        }
-        h1 {
-            margin: 22px 0 8px;
-            font-size: clamp(30px, 8vw, 44px);
-            line-height: 1.05;
-        }
-        p { color: #aaa; line-height: 1.6; }
-        .address {
-            margin: 26px 0;
-            padding: 16px;
-            border: 1px solid #383838;
-            border-radius: 10px;
-            background: #101010;
-        }
-        .address small {
-            display: block;
-            margin-bottom: 8px;
-            color: #888;
-        }
-        code {
-            color: #fff;
-            font-size: 15px;
-            overflow-wrap: anywhere;
-        }
-        .actions {
-            display: grid;
-            gap: 10px;
-            margin-top: 24px;
-        }
-        a, button {
-            min-height: 50px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 12px 18px;
-            border: 1px solid #eee;
-            border-radius: 10px;
-            font: inherit;
-            font-weight: 650;
-            text-decoration: none;
-            cursor: pointer;
-        }
-        .primary { background: #f2f2f2; color: #111; }
-        .secondary { background: transparent; color: #eee; border-color: #444; }
-        .note { margin: 20px 0 0; font-size: 13px; color: #777; }
-        #status { min-height: 20px; margin: 8px 0 0; text-align: center; font-size: 13px; color: #bbb; }
-        @media (max-width: 480px) {
-            main { padding: 26px 20px; }
+        #fallback {
+            display: none;
         }
     </style>
 </head>
 <body>
-    <main>
-        <span class="tag">Minecraft Bedrock Edition</span>
-        <h1>NotFriendlyAnarchy</h1>
-        <p>Добавь сервер в список Minecraft и подключайся.</p>
+    <a id="fallback" href="minecraft://?addExternalServer=NotFriendlyAnarchy|mine-je.duckdns.org:19132">Открыть Minecraft</a>
 
-        <div class="address">
-            <small>Адрес сервера</small>
-            <code id="serverAddress">mine-je.duckdns.org:19132</code>
-        </div>
-
-        <div class="actions">
-            <a class="primary" href="minecraft://?addExternalServer=NotFriendlyAnarchy%7Cmine-je.duckdns.org%3A19132">
-                Добавить сервер в Minecraft
-            </a>
-            <button class="secondary" id="copyButton" type="button">Скопировать адрес</button>
-        </div>
-        <p id="status" role="status" aria-live="polite"></p>
-        <p class="note">Если Minecraft не открылся, скопируй адрес и добавь сервер вручную. Для этого выбери «Серверы» → «Добавить сервер».</p>
-    </main>
+    <noscript>
+        <style>#fallback { display: inline; }</style>
+        <a href="minecraft://?addExternalServer=NotFriendlyAnarchy|mine-je.duckdns.org:19132">Открыть Minecraft</a>
+    </noscript>
 
     <script>
-        const address = "mine-je.duckdns.org:19132";
-        const copyButton = document.getElementById("copyButton");
-        const status = document.getElementById("status");
+        const minecraftUrl = "minecraft://?addExternalServer=NotFriendlyAnarchy|mine-je.duckdns.org:19132";
 
-        copyButton.addEventListener("click", async () => {
-            try {
-                await navigator.clipboard.writeText(address);
-                status.textContent = "Адрес скопирован.";
-            } catch {
-                const field = document.createElement("textarea");
-                field.value = address;
-                field.style.position = "fixed";
-                field.style.opacity = "0";
-                document.body.appendChild(field);
-                field.select();
-                const copied = document.execCommand("copy");
-                field.remove();
-                status.textContent = copied ? "Адрес скопирован." : "Не удалось скопировать. Выдели адрес вручную.";
-            }
-        });
+        window.location.href = minecraftUrl;
+
+        window.setTimeout(() => {
+            document.getElementById("fallback").style.display = "inline";
+        }, 1500);
     </script>
 </body>
 </html>
