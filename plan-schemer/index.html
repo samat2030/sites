@@ -25,13 +25,17 @@
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
+    html { color-scheme: dark; }
     body {
       font-family: var(--font);
       background: var(--bg);
       color: var(--text);
       overflow: hidden;
       font-size: 14px;
-      line-height: 1.4;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
     }
     button, input, select, textarea {
       font: inherit;
@@ -240,6 +244,7 @@
       height: 8000px;
       overflow: visible;
       pointer-events: none;
+      shape-rendering: geometricPrecision;
     }
     .edge-path {
       fill: none;
@@ -476,6 +481,41 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    /* Context menu */
+    .ctx-menu {
+      position: fixed;
+      z-index: 500;
+      min-width: 220px;
+      background: #1f232b;
+      border: 1px solid #4a5262;
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 14px 40px rgba(0,0,0,.45);
+      display: none;
+    }
+    .ctx-menu.open { display: block; }
+    .ctx-menu .ctx-title {
+      font-size: 11px;
+      color: #8f98a8;
+      padding: 8px 10px 6px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .ctx-menu button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 7px;
+      text-align: left;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .ctx-menu button:hover { background: #2d3440; }
+    .ctx-menu .ctx-sep { height: 1px; background: var(--line); margin: 5px 4px; }
+    .ctx-menu .danger { color: #ff9a9a; }
+
     @media (max-width: 900px) {
       .sidebar { width: 240px; min-width: 240px; }
       .node { width: 270px; }
@@ -494,17 +534,13 @@
     <aside class="sidebar">
       <div class="brand">
         <h1>План-схемы</h1>
-        <p>Ноды и условия → понятно для ИИ</p>
       </div>
       <div class="side-actions">
         <button class="btn primary block" id="btnNewSchema">+ Новая схема</button>
       </div>
       <input class="search" id="schemaSearch" placeholder="Поиск по схемам..." />
       <div class="schema-list" id="schemaList"></div>
-      <div class="side-foot">
-        Хранение: IndexedDB в браузере.<br>
-        Экспорт: JSON-файл.
-      </div>
+      
     </aside>
 
     <main class="main">
@@ -568,12 +604,13 @@
             <p>Добавьте ноду кнопкой «+ Нода». Перетаскивайте ноды по полотну. Тяните линию от правого кружка к левому, чтобы связать условия и шаги.</p>
           </div>
         </div>
-        <div class="hint-bar">Колёсико — масштаб · Перетащить фон — панорама · Клик по линии — выбрать · Delete — удалить</div>
+        <div class="hint-bar">Колёсико — масштаб · ЛКМ по фону — панорама · ПКМ — меню · Delete — удалить</div>
         <div class="zoom-indicator" id="zoomIndicator">100%</div>
       </div>
     </main>
   </div>
 
+  <div class="ctx-menu" id="ctxMenu"></div>
   <div class="toast" id="toast"></div>
   <script>
   (() => {
@@ -724,7 +761,8 @@
       panning: null,
       draggingNode: null,
       saveTimer: null,
-      dirty: false
+      dirty: false,
+      pendingConnectionDrop: null // { fromNode, fromPort, worldX, worldY }
     };
 
     // -------------------- DOM refs --------------------
@@ -1297,6 +1335,7 @@
     }
 
     canvasWrap.addEventListener('mousedown', (e) => {
+      hideCtxMenu();
       if (e.button !== 0) return;
       // only pan when clicking background / grid / svg empty
       const onNode = e.target.closest('.node');
@@ -1355,12 +1394,21 @@
       }
       if (state.connecting) {
         // If dropped over an input port, finishConnection handles it (mouseup on port).
-        // Otherwise cancel.
-        // Use a small timeout so port mouseup fires first.
+        // Otherwise offer to create a node.
         const conn = state.connecting;
+        const clientX = e.clientX;
+        const clientY = e.clientY;
         setTimeout(() => {
           if (state.connecting === conn) {
+            const p = screenToWorld(clientX, clientY);
+            const fromNode = conn.nodeId;
+            const fromPort = conn.portId;
             cancelConnection();
+            // Only show menu if dropped over canvas area
+            const rect = canvasWrap.getBoundingClientRect();
+            if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+              showConnectionDropMenu(clientX, clientY, p.x, p.y, fromNode, fromPort);
+            }
           }
         }, 0);
       }
@@ -1386,6 +1434,7 @@
     }, { passive: false });
 
     function startNodeDrag(e, node) {
+      hideCtxMenu();
       const p = screenToWorld(e.clientX, e.clientY);
       state.draggingNode = {
         nodeId: node.id,
@@ -1396,6 +1445,7 @@
 
     // -------------------- Connections --------------------
     function startConnection(nodeId, portId, e) {
+      hideCtxMenu();
       const p = screenToWorld(e.clientX, e.clientY);
       state.connecting = { nodeId, portId, startX: p.x, startY: p.y };
       canvasWrap.classList.add('connecting');
@@ -1577,6 +1627,177 @@
       };
     }
 
+    // -------------------- Context menu --------------------
+    const ctxMenu = $('ctxMenu');
+
+    function hideCtxMenu() {
+      ctxMenu.classList.remove('open');
+      ctxMenu.innerHTML = '';
+      state.pendingConnectionDrop = null;
+    }
+
+    function showCtxMenu(x, y, html) {
+      ctxMenu.innerHTML = html;
+      ctxMenu.classList.add('open');
+      // position within viewport
+      const pad = 8;
+      ctxMenu.style.left = '0px';
+      ctxMenu.style.top = '0px';
+      const rect = ctxMenu.getBoundingClientRect();
+      let left = x;
+      let top = y;
+      if (left + rect.width > window.innerWidth - pad) left = window.innerWidth - rect.width - pad;
+      if (top + rect.height > window.innerHeight - pad) top = window.innerHeight - rect.height - pad;
+      if (left < pad) left = pad;
+      if (top < pad) top = pad;
+      ctxMenu.style.left = left + 'px';
+      ctxMenu.style.top = top + 'px';
+    }
+
+    function nodeTypeMenuHTML(title, action) {
+      const items = [
+        ['goal','🎯','Цель'],
+        ['condition','❓','Условие'],
+        ['action','⚙️','Действие'],
+        ['context','📦','Контекст'],
+        ['note','📝','Заметка'],
+        ['custom','🧩','Кастом']
+      ];
+      return `<div class="ctx-title">${esc(title)}</div>` +
+        items.map(([type, icon, label]) =>
+          `<button data-ctx-action="${esc(action)}" data-node-type="${type}"><span>${icon}</span>${label}</button>`
+        ).join('');
+    }
+
+    function showCanvasMenu(clientX, clientY, worldX, worldY) {
+      state.pendingConnectionDrop = null;
+      showCtxMenu(clientX, clientY, nodeTypeMenuHTML('Добавить ноду', 'add-node') +
+        `<div class="ctx-sep"></div>
+         <button data-ctx-action="fit-view"><span>⤢</span>Центрировать вид</button>`);
+      ctxMenu._worldX = worldX;
+      ctxMenu._worldY = worldY;
+      ctxMenu._targetNodeId = null;
+      ctxMenu._targetEdgeId = null;
+    }
+
+    function showNodeMenu(clientX, clientY, nodeId) {
+      const node = nodeById(nodeId);
+      if (!node) return;
+      selectNode(nodeId);
+      ctxMenu._worldX = null; ctxMenu._worldY = null;
+      ctxMenu._targetNodeId = nodeId;
+      ctxMenu._targetEdgeId = null;
+      showCtxMenu(clientX, clientY, `
+        <div class="ctx-title">Нода</div>
+        <button data-ctx-action="dup-node"><span>⎘</span>Дублировать</button>
+        <button data-ctx-action="add-field"><span>＋</span>Добавить поле</button>
+        <button data-ctx-action="add-output"><span>→</span>Добавить выход</button>
+        <div class="ctx-sep"></div>
+        <button data-ctx-action="delete-node" class="danger"><span>×</span>Удалить</button>
+      `);
+    }
+
+    function showEdgeMenu(clientX, clientY, edgeId) {
+      selectEdge(edgeId);
+      ctxMenu._targetNodeId = null;
+      ctxMenu._targetEdgeId = edgeId;
+      showCtxMenu(clientX, clientY, `
+        <div class="ctx-title">Связь</div>
+        <button data-ctx-action="delete-edge" class="danger"><span>×</span>Удалить связь</button>
+      `);
+    }
+
+    function showConnectionDropMenu(clientX, clientY, worldX, worldY, fromNode, fromPort) {
+      state.pendingConnectionDrop = { fromNode, fromPort, worldX, worldY };
+      ctxMenu._worldX = worldX;
+      ctxMenu._worldY = worldY;
+      ctxMenu._targetNodeId = null;
+      ctxMenu._targetEdgeId = null;
+      showCtxMenu(clientX, clientY, nodeTypeMenuHTML('Создать ноду и соединить', 'create-and-connect'));
+    }
+
+    function handleCtxMenuClick(e) {
+      const btn = e.target.closest('[data-ctx-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-ctx-action');
+      const type = btn.getAttribute('data-node-type');
+      const worldX = ctxMenu._worldX;
+      const worldY = ctxMenu._worldY;
+      const nodeId = ctxMenu._targetNodeId;
+      const edgeId = ctxMenu._targetEdgeId;
+      const pending = state.pendingConnectionDrop;
+
+      hideCtxMenu();
+
+      if (action === 'add-node' && type) {
+        const node = makeNode(type, (worldX ?? 100) - 150, (worldY ?? 100) - 40);
+        state.schema.nodes.push(node);
+        markDirty(); renderNodes(); renderEdges(); updateEmptyState(); selectNode(node.id);
+        return;
+      }
+      if (action === 'create-and-connect' && type && pending) {
+        const node = makeNode(type, pending.worldX - 20, pending.worldY - 40);
+        state.schema.nodes.push(node);
+        // connect from pending source to new node's input
+        const exists = state.schema.edges.some(ed => ed.fromNode === pending.fromNode && ed.fromPort === pending.fromPort && ed.toNode === node.id);
+        if (!exists) {
+          state.schema.edges.push({ id: uid('e'), fromNode: pending.fromNode, fromPort: pending.fromPort, toNode: node.id, toPort: 'in' });
+        }
+        markDirty(); renderNodes(); renderEdges(); updateEmptyState(); selectNode(node.id);
+        return;
+      }
+      if (action === 'fit-view') { fitView(); return; }
+      if (action === 'dup-node' && nodeId) { duplicateNode(nodeId); return; }
+      if (action === 'add-field' && nodeId) { addField(nodeId); return; }
+      if (action === 'add-output' && nodeId) { addOutput(nodeId); return; }
+      if (action === 'delete-node' && nodeId) { deleteNode(nodeId); return; }
+      if (action === 'delete-edge' && edgeId) {
+        state.schema.edges = state.schema.edges.filter(ed => ed.id !== edgeId);
+        if (state.selectedEdgeId === edgeId) state.selectedEdgeId = null;
+        markDirty(); renderEdges();
+        return;
+      }
+    }
+
+    function duplicateNode(nodeId) {
+      const node = nodeById(nodeId);
+      if (!node) return;
+      const copy = JSON.parse(JSON.stringify(node));
+      copy.id = uid('n');
+      copy.x = node.x + 40;
+      copy.y = node.y + 40;
+      copy.title = (node.title || 'Нода') + ' (копия)';
+      copy.fields = copy.fields.map(f => ({ ...f, id: uid('f') }));
+      // keep output ids? no, regenerate to avoid confusion, but no edges point to them
+      copy.outputs = copy.outputs.map(o => ({ ...o, id: o.id || uid('o') }));
+      state.schema.nodes.push(copy);
+      markDirty(); renderNodes(); renderEdges(); updateEmptyState(); selectNode(copy.id);
+    }
+
+    function fitView() {
+      if (!state.schema || state.schema.nodes.length === 0) {
+        state.schema.canvas = { x: 60, y: 40, zoom: 1 };
+        renderWorldTransform(); markDirty(); return;
+      }
+      const nodes = state.schema.nodes;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        minX = Math.min(minX, n.x);
+        minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + 320);
+        maxY = Math.max(maxY, n.y + 220);
+      }
+      const rect = canvasWrap.getBoundingClientRect();
+      const pad = 80;
+      const w = Math.max(200, maxX - minX);
+      const h = Math.max(200, maxY - minY);
+      const zoom = clamp(Math.min((rect.width - pad*2) / w, (rect.height - pad*2) / h), 0.25, 1.4);
+      state.schema.canvas.zoom = zoom;
+      state.schema.canvas.x = (rect.width - w * zoom) / 2 - minX * zoom;
+      state.schema.canvas.y = (rect.height - h * zoom) / 2 - minY * zoom;
+      renderWorldTransform(); markDirty();
+    }
+
     // -------------------- UI wiring --------------------
     function setupUI() {
       $('btnNewSchema').addEventListener('click', createNewSchema);
@@ -1623,10 +1844,37 @@
       $('btnZoomOut').addEventListener('click', () => zoomBy(0.89));
       $('btnZoomReset').addEventListener('click', () => { state.schema.canvas.zoom = 1; renderWorldTransform(); markDirty(); });
 
+      // Context menu
+      ctxMenu.addEventListener('click', handleCtxMenuClick);
+      ctxMenu.addEventListener('mousedown', (e) => e.stopPropagation());
+      document.addEventListener('click', (e) => { if (!e.target.closest('#ctxMenu')) hideCtxMenu(); });
+      window.addEventListener('resize', () => { hideCtxMenu(); if (state.schema) refreshEdges(); });
+      canvasWrap.addEventListener('contextmenu', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+        e.preventDefault();
+        if (!state.schema) return;
+        const onPort = e.target.closest('.port');
+        if (onPort) { hideCtxMenu(); return; }
+        const edgeEl = e.target.closest('.edge-path');
+        if (edgeEl && edgeEl.dataset.id) {
+          showEdgeMenu(e.clientX, e.clientY, edgeEl.dataset.id);
+          return;
+        }
+        const nodeEl = e.target.closest('.node');
+        if (nodeEl && nodeEl.dataset.id) {
+          showNodeMenu(e.clientX, e.clientY, nodeEl.dataset.id);
+          return;
+        }
+        const p = screenToWorld(e.clientX, e.clientY);
+        showCanvasMenu(e.clientX, e.clientY, p.x, p.y);
+      });
+
       // Keyboard
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           cancelConnection();
+          hideCtxMenu();
           menu.classList.remove('open');
           clearSelection();
           return;
@@ -1653,8 +1901,7 @@
         }
       });
 
-      // Re-render edges on resize (port positions change)
-      window.addEventListener('resize', () => { if (state.schema) refreshEdges(); });
+      // (resize handled above)
 
       // Double click on canvas background adds a node (custom-ish action?) -> open feel: add action node
       canvasWrap.addEventListener('dblclick', (e) => {
