@@ -653,7 +653,6 @@
         edges: []
       };
     }
-```
     // -------------------- IndexedDB --------------------
     const DB_NAME = 'plan-schemer-db';
     const DB_VER = 1;
@@ -807,6 +806,8 @@
     async function openSchema(id) {
       if (state.dirty && state.schema) {
         await dbPut(state.schema);
+        const i = state.schemas.findIndex(x => x.id === state.schema.id);
+        if (i >= 0) state.schemas[i] = state.schema;
         state.dirty = false;
       }
       const schema = await dbGet(id);
@@ -1070,7 +1071,7 @@
       label.contentEditable = 'true';
       label.spellcheck = false;
       label.addEventListener('input', () => { field.label = label.textContent.trim(); markDirty(); });
-      label.addEventListener('mousedown', (e) => e.stopPropagation());
+      label.addEventListener('mousedown', (e) => { e.stopPropagation(); selectNode(node.id); });
       label.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); label.blur(); } });
       label.addEventListener('blur', () => { if (!field.label) { field.label = 'Поле'; label.textContent = 'Поле'; markDirty(); } });
 
@@ -1097,7 +1098,8 @@
       input.value = field.value || '';
       input.placeholder = '...';
       input.addEventListener('input', (e) => { field.value = e.target.value; markDirty(); });
-      input.addEventListener('mousedown', (e) => e.stopPropagation());
+      input.addEventListener('mousedown', (e) => { e.stopPropagation(); selectNode(node.id); });
+      input.addEventListener('focus', () => selectNode(node.id));
       input.addEventListener('keydown', (e) => e.stopPropagation());
       input.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
       wrap.appendChild(input);
