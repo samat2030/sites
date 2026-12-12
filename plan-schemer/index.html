@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>План-схемы — ноды</title>
+  <style>
+    :root {
+      --bg: #17191d;
+      --bg2: #1e2127;
+      --bg3: #252932;
+      --bg4: #2d323d;
+      --line: #343a46;
+      --line2: #454c5a;
+      --text: #e6e8ec;
+      --muted: #9aa2b1;
+      --accent: #7c93ff;
+      --accent2: #5f78e8;
+      --danger: #e06b6b;
+      --ok: #5cc9a7;
+      --shadow: 0 8px 28px rgba(0,0,0,.35);
+      --radius: 10px;
+      --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: none;
+      outline: none;
+    }
+    button { cursor: pointer; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #3a4150; border-radius: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    .app { display: flex; height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      min-width: 280px;
+      background: var(--bg2);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 14px 12px;
+      gap: 12px;
+    }
+    .brand {
+      padding: 4px 4px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .side-actions { display: flex; gap: 8px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--bg3);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-size: 13px;
+      transition: .15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg4); border-color: var(--line2); }
+    .btn.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+    .btn.primary:hover { background: var(--accent); }
+    .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn.ghost:hover { background: var(--bg3); color: var(--text); }
+    .btn.danger:hover { color: #ff9a9a; border-color: #6a3a3a; background: #3a2528; }
+    .btn.small { padding: 6px 9px; font-size: 12px; }
+    .btn.block { width: 100%; }
+    .search {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--text);
+    }
+    .search::placeholder { color: #7f8795; }
+    .search:focus { border-color: var(--accent2); }
+    .schema-list {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      padding-right: 2px;
+    }
+    .schema-item {
+      padding: 10px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+    }
+    .schema-item:hover { background: var(--bg3); }
+    .schema-item.active { background: #2a3142; border-color: #44507a; }
+    .schema-item .name {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .schema-item .meta { font-size: 11px; color: var(--muted); }
+    .side-foot {
+      font-size: 11px;
+      color: #7f8795;
+      padding: 8px 4px 0;
+      border-top: 1px solid var(--line);
+      line-height: 1.5;
+    }
+
+    /* Main */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 10px; min-width: 220px; flex: 1; }
+    .schema-title {
+      font-size: 17px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 6px;
+      min-width: 120px;
+      max-width: 420px;
+      width: 100%;
+      border: 1px solid transparent;
+    }
+    .schema-title:hover { border-color: var(--line); }
+    .schema-title:focus { border-color: var(--accent2); background: var(--bg); }
+    .save-indicator {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      min-width: 90px;
+    }
+    .save-indicator.ok { color: #7fb89f; }
+    .topbar .spacer { flex: 1; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sep { width: 1px; height: 28px; background: var(--line); margin: 0 2px; }
+
+    /* Dropdown */
+    .dropdown { position: relative; }
+    .menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      background: #1f232b;
+      border: 1px solid var(--line2);
+      border-radius: 10px;
+      padding: 6px;
+      min-width: 210px;
+      box-shadow: var(--shadow);
+      z-index: 50;
+      display: none;
+    }
+    .menu.open { display: block; }
+    .menu.right { left: auto; right: 0; }
+    .menu button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 7px;
+      text-align: left;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .menu button:hover { background: var(--bg4); }
+    .menu .hint { margin-left: auto; color: var(--muted); font-size: 11px; }
+    .menu .menu-sep { height: 1px; background: var(--line); margin: 5px 4px; }
+
+    /* Canvas area */
+    .canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+      cursor: grab;
+    }
+    .canvas-wrap.panning { cursor: grabbing; }
+    .canvas-wrap.connecting { cursor: crosshair; }
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(circle at 1px 1px, #2a2f39 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity: .9;
+    }
+    .world {
+      position: absolute;
+      top: 0; left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .edges-layer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 8000px;
+      height: 8000px;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .edge-path {
+      fill: none;
+      stroke: #7f8aa3;
+      stroke-width: 2.2;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .edge-path:hover { stroke: #b7c5e6; stroke-width: 3; }
+    .edge-path.selected { stroke: var(--accent); stroke-width: 3; filter: drop-shadow(0 0 3px rgba(124,147,255,.5)); }
+    .edge-path.temp { stroke: #9aa8c7; stroke-dasharray: 6 5; opacity: .9; }
+    .nodes-layer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 1px; height: 1px;
+    }
+
+    /* Node */
+    .node {
+      position: absolute;
+      width: 300px;
+      background: #20242c;
+      border: 1px solid #3a4150;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.28);
+      user-select: none;
+    }
+    .node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px rgba(0,0,0,.35); }
+    .node-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 10px 9px 12px;
+      border-bottom: 1px solid #353c48;
+      border-radius: 11px 11px 0 0;
+      cursor: move;
+      min-height: 42px;
+    }
+    .node-icon { font-size: 15px; line-height: 1; flex-shrink: 0; }
+    .node-title {
+      flex: 1;
+      min-width: 0;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+    }
+    .node-title:hover { border-color: #4a5262; }
+    .node-title:focus { border-color: var(--accent2); background: #181b21; cursor: text; }
+    .node-type-badge {
+      font-size: 10px;
+      color: #cfd6e3;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.06);
+      white-space: nowrap;
+    }
+    .node-del {
+      width: 26px; height: 26px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 6px;
+      color: #8e96a5;
+      font-size: 16px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .node-del:hover { background: #3a2528; color: #ff9a9a; }
+    .node-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field-label-row { display: flex; align-items: center; gap: 6px; }
+    .field-label {
+      font-size: 11px;
+      color: #b8c1d1;
+      font-weight: 600;
+      flex: 1;
+      min-width: 0;
+    }
+    .field-label[contenteditable="true"] {
+      padding: 2px 4px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      outline: none;
+      cursor: text;
+    }
+    .field-label[contenteditable="true"]:hover { border-color: #4a5262; }
+    .field-label[contenteditable="true"]:focus { border-color: var(--accent2); background: #181b21; }
+    .field-remove {
+      color: #7f8795;
+      font-size: 14px;
+      width: 20px; height: 20px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 4px;
+    }
+    .field-remove:hover { color: #ff9a9a; background: #3a2528; }
+    .field-input, .field-textarea {
+      width: 100%;
+      background: #16191f;
+      border: 1px solid #3a4150;
+      border-radius: 7px;
+      padding: 8px 9px;
+      font-size: 12px;
+      color: var(--text);
+      outline: none;
+    }
+    .field-input:focus, .field-textarea:focus { border-color: var(--accent2); }
+    .field-textarea { min-height: 56px; resize: vertical; line-height: 1.45; }
+    .node-foot {
+      padding: 0 12px 10px;
+      display: flex;
+      gap: 8px;
+    }
+    .add-field-btn {
+      font-size: 11px;
+      color: #9aa6bf;
+      padding: 5px 2px;
+    }
+    .add-field-btn:hover { color: var(--text); }
+
+    /* Ports */
+    .port {
+      position: absolute;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #cfd6e3;
+      border: 2px solid #20242c;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: crosshair;
+      z-index: 5;
+      box-shadow: 0 0 0 2px #5a6476;
+    }
+    .port:hover { background: #ffffff; box-shadow: 0 0 0 2px var(--accent); transform: translateY(-50%) scale(1.15); }
+    .port.input { left: -8px; }
+    .port.output { right: -8px; }
+    .port-label {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      color: #aeb7c8;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .port-label.out { right: 14px; }
+    .port-label.in { left: 14px; }
+    .ports-row {
+      position: relative;
+      height: 24px;
+      margin: 0;
+    }
+    .node-ports {
+      padding: 4px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border-top: 1px dashed #353c48;
+      margin-top: 2px;
+    }
+    .node-ports-title { font-size: 10px; color: #7f8795; margin: 4px 0 2px; }
+    .port-row {
+      position: relative;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+    }
+    .port-row .name { font-size: 11px; color: #b9c3d6; }
+    .port-row .port { top: 50%; }
+
+    /* Empty state */
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .empty-card {
+      text-align: center;
+      color: var(--muted);
+      max-width: 420px;
+      padding: 24px;
+    }
+    .empty-card .big { font-size: 40px; margin-bottom: 10px; opacity: .7; }
+    .empty-card h2 { margin: 0 0 8px; color: #d7dbe3; font-size: 20px; }
+    .empty-card p { margin: 0; line-height: 1.6; font-size: 13px; }
+
+    .hint-bar {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      font-size: 11px;
+      color: #7f8795;
+      background: rgba(30,33,39,.85);
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #2f3541;
+      pointer-events: none;
+    }
+    .zoom-indicator {
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      font-size: 11px;
+      color: #9aa2b1;
+      background: rgba(30,33,39,.85);
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #2f3541;
+      font-family: var(--mono);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: #2b3342;
+      color: #eef1f6;
+      padding: 10px 16px;
+      border-radius: 9px;
+      border: 1px solid #44506a;
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      opacity: 0;
+      transition: .18s ease;
+      z-index: 200;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 900px) {
+      .sidebar { width: 240px; min-width: 240px; }
+      .node { width: 270px; }
+    }
+    @media (max-width: 700px) {
+      body { overflow: auto; }
+      .app { flex-direction: column; height: auto; min-height: 100vh; }
+      .sidebar { width: auto; min-width: 0; max-height: 38vh; border-right: none; border-bottom: 1px solid var(--line); }
+      .main { min-height: 62vh; }
+      .canvas-wrap { min-height: 62vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>План-схемы</h1>
+        <p>Ноды и условия → понятно для ИИ</p>
+      </div>
+      <div class="side-actions">
+        <button class="btn primary block" id="btnNewSchema">+ Новая схема</button>
+      </div>
+      <input class="search" id="schemaSearch" placeholder="Поиск по схемам..." />
+      <div class="schema-list" id="schemaList"></div>
+      <div class="side-foot">
+        Хранение: IndexedDB в браузере.<br>
+        Экспорт: JSON-файл.
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="title-wrap">
+          <input class="schema-title" id="schemaTitle" value="Без названия" placeholder="Название схемы" />
+          <span class="save-indicator" id="saveIndicator">—</span>
+        </div>
+        <div class="toolbar">
+          <div class="dropdown" id="addNodeDropdown">
+            <button class="btn primary" id="btnAddNodeMenu">+ Нода</button>
+            <div class="menu" id="addNodeMenu">
+              <button data-add-node="goal"><span>🎯</span> Цель <span class="hint">что нужно</span></button>
+              <button data-add-node="condition"><span>❓</span> Условие <span class="hint">если / то / иначе</span></button>
+              <button data-add-node="action"><span>⚙️</span> Действие <span class="hint">шаг</span></button>
+              <button data-add-node="context"><span>📦</span> Контекст <span class="hint">данные</span></button>
+              <button data-add-node="note"><span>📝</span> Заметка <span class="hint">текст</span></button>
+              <div class="menu-sep"></div>
+              <button data-add-node="custom"><span>🧩</span> Кастом <span class="hint">свои поля</span></button>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+          <button class="btn" id="btnExport" title="Скачать схему как .json">Экспорт .json</button>
+          <button class="btn" id="btnCopyJson" title="Скопировать JSON в буфер">Копировать JSON</button>
+          <button class="btn" id="btnImport">Импорт</button>
+          <button class="btn" id="btnDuplicate">Дублировать</button>
+          <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
+
+          <div class="sep"></div>
+          <button class="btn" id="btnZoomOut" title="Уменьшить">−</button>
+          <button class="btn" id="btnZoomReset" title="Сброс масштаба">100%</button>
+          <button class="btn" id="btnZoomIn" title="Увеличить">+</button>
+
+          <div class="sep"></div>
+          <button class="btn danger" id="btnDeleteSchema" title="Удалить текущую схему">Удалить</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="grid-bg" id="gridBg"></div>
+        <div class="world" id="world">
+          <svg class="edges-layer" id="edgesLayer" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L9,3 L0,6 z" fill="#8a95ad" />
+              </marker>
+              <marker id="arrow-selected" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L9,3 L0,6 z" fill="#7c93ff" />
+              </marker>
+            </defs>
+            <g id="edgesGroup"></g>
+            <path id="tempEdge" class="edge-path temp" d="" style="display:none" marker-end="url(#arrow)"></path>
+          </svg>
+          <div class="nodes-layer" id="nodesLayer"></div>
+        </div>
+        <div class="empty-state" id="emptyState">
+          <div class="empty-card">
+            <div class="big">🕸️</div>
+            <h2>Пустая схема</h2>
+            <p>Добавьте ноду кнопкой «+ Нода». Перетаскивайте ноды по полотну. Тяните линию от правого кружка к левому, чтобы связать условия и шаги.</p>
+          </div>
+        </div>
+        <div class="hint-bar">Колёсико — масштаб · Перетащить фон — панорама · Клик по линии — выбрать · Delete — удалить</div>
+        <div class="zoom-indicator" id="zoomIndicator">100%</div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script>
+  (() => {
+    'use strict';
+
+    // -------------------- Utils --------------------
+    const uid = (p='id') => p + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    const now = () => Date.now();
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const fmtDate = (ts) => {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return d.toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+    };
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    // -------------------- Templates --------------------
+    const NODE_TEMPLATES = {
+      goal:    { label: 'Цель',     icon: '🎯', color: '#6c8cff', fields: [
+        {label:'Что нужно', type:'textarea', value:''},
+        {label:'Зачем / контекст', type:'text', value:''},
+        {label:'Критерий готовности', type:'text', value:''}
+      ], outputs:[{id:'out', label:'далее'}] },
+      condition:{ label: 'Условие', icon: '❓', color: '#f0a45c', fields: [
+        {label:'Если (условие)', type:'textarea', value:''},
+        {label:'То (действие/результат)', type:'textarea', value:''},
+        {label:'Иначе', type:'textarea', value:''}
+      ], outputs:[{id:'yes', label:'да / то'}, {id:'no', label:'нет / иначе'}] },
+      action:  { label: 'Действие', icon: '⚙️', color: '#5cc9a7', fields: [
+        {label:'Что сделать', type:'textarea', value:''},
+        {label:'Детали / ограничения', type:'textarea', value:''}
+      ], outputs:[{id:'out', label:'далее'}] },
+      context: { label: 'Контекст', icon: '📦', color: '#9b8cf2', fields: [
+        {label:'Название', type:'text', value:''},
+        {label:'Содержимое / данные', type:'textarea', value:''}
+      ], outputs:[{id:'out', label:'далее'}] },
+      note:    { label: 'Заметка',  icon: '📝', color: '#8a9099', fields: [
+        {label:'Текст', type:'textarea', value:''}
+      ], outputs:[{id:'out', label:'далее'}] },
+      custom:  { label: 'Кастом',   icon: '🧩', color: '#e07a9a', fields: [
+        {label:'Поле 1', type:'text', value:''}
+      ], outputs:[{id:'out', label:'далее'}] }
+    };
+
+    function makeNode(type, x, y) {
+      const tpl = NODE_TEMPLATES[type] || NODE_TEMPLATES.custom;
+      return {
+        id: uid('n'),
+        type,
+        x: Math.round(x),
+        y: Math.round(y),
+        title: tpl.label,
+        color: tpl.color,
+        fields: tpl.fields.map(f => ({ id: uid('f'), label: f.label, kind: f.type, value: f.value || '' })),
+        outputs: tpl.outputs.map(o => ({ id: o.id, label: o.label }))
+      };
+    }
+
+    function makeSchema(name) {
+      return {
+        id: uid('s'),
+        name: name || 'Новая схема',
+        createdAt: now(),
+        updatedAt: now(),
+        canvas: { x: 60, y: 40, zoom: 1 },
+        nodes: [],
+        edges: []
+      };
+    }
+```
+    // -------------------- IndexedDB --------------------
+    const DB_NAME = 'plan-schemer-db';
+    const DB_VER = 1;
+    const STORE = 'schemas';
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE)) {
+            const st = db.createObjectStore(STORE, { keyPath: 'id' });
+            st.createIndex('updatedAt', 'updatedAt');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAll() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(schema) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(schema);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbDelete(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbGet(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // -------------------- State --------------------
+    const state = {
+      schemas: [],
+      currentId: null,
+      schema: null,
+      selectedNodeId: null,
+      selectedEdgeId: null,
+      connecting: null, // { nodeId, portId, startX, startY }
+      panning: null,
+      draggingNode: null,
+      saveTimer: null,
+      dirty: false
+    };
+
+    // -------------------- DOM refs --------------------
+    const canvasWrap = $('canvasWrap');
+    const world = $('world');
+    const gridBg = $('gridBg');
+    const edgesLayer = $('edgesLayer');
+    const edgesGroup = $('edgesGroup');
+    const tempEdge = $('tempEdge');
+    const nodesLayer = $('nodesLayer');
+    const schemaListEl = $('schemaList');
+    const schemaTitle = $('schemaTitle');
+    const saveIndicator = $('saveIndicator');
+    const zoomIndicator = $('zoomIndicator');
+    const emptyState = $('emptyState');
+
+    // -------------------- Schema management --------------------
+    function currentSchema() { return state.schema; }
+
+    function markDirty() {
+      if (!state.schema) return;
+      state.schema.updatedAt = now();
+      state.dirty = true;
+      saveIndicator.textContent = 'не сохранено…';
+      saveIndicator.classList.remove('ok');
+      scheduleSave();
+      renderSchemaList();
+    }
+
+    const scheduleSave = debounce(async () => {
+      if (!state.schema) return;
+      try {
+        await dbPut(state.schema);
+        // keep list copy in sync
+        const i = state.schemas.findIndex(s => s.id === state.schema.id);
+        if (i >= 0) state.schemas[i] = state.schema;
+        else state.schemas.push(state.schema);
+        state.dirty = false;
+        saveIndicator.textContent = 'сохранено';
+        saveIndicator.classList.add('ok');
+      } catch (e) {
+        console.error(e);
+        saveIndicator.textContent = 'ошибка сохранения';
+        saveIndicator.classList.remove('ok');
+      }
+    }, 350);
+
+    async function loadSchemas() {
+      state.schemas = await dbGetAll();
+      state.schemas.sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0));
+    }
+
+    function renderSchemaList() {
+      const q = $('schemaSearch').value.trim().toLowerCase();
+      const items = state.schemas
+        .slice()
+        .sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0))
+        .filter(s => !q || (s.name||'').toLowerCase().includes(q));
+      schemaListEl.innerHTML = '';
+      if (items.length === 0) {
+        const div = document.createElement('div');
+        div.style.padding = '14px 6px';
+        div.style.color = '#7f8795';
+        div.style.fontSize = '12px';
+        div.textContent = q ? 'Ничего не найдено.' : 'Схем пока нет. Создайте первую.';
+        schemaListEl.appendChild(div);
+        return;
+      }
+      for (const s of items) {
+        const el = document.createElement('div');
+        el.className = 'schema-item' + (s.id === state.currentId ? ' active' : '');
+        el.innerHTML = `<div class="name">${esc(s.name || 'Без названия')}</div>
+                        <div class="meta">${fmtDate(s.updatedAt)} · ${(s.nodes||[]).length} нод</div>`;
+        el.addEventListener('click', () => openSchema(s.id));
+        schemaListEl.appendChild(el);
+      }
+    }
+
+    async function openSchema(id) {
+      if (state.dirty && state.schema) {
+        await dbPut(state.schema);
+        state.dirty = false;
+      }
+      const schema = await dbGet(id);
+      if (!schema) return;
+      state.schema = schema;
+      state.currentId = schema.id;
+      state.selectedNodeId = null;
+      state.selectedEdgeId = null;
+      schemaTitle.value = schema.name || '';
+      saveIndicator.textContent = 'сохранено';
+      saveIndicator.classList.add('ok');
+      ensureSchemaShape(schema);
+      renderSchemaList();
+      renderAll();
+    }
+
+    function ensureSchemaShape(schema) {
+      if (!schema.canvas) schema.canvas = { x: 60, y: 40, zoom: 1 };
+      if (!Array.isArray(schema.nodes)) schema.nodes = [];
+      if (!Array.isArray(schema.edges)) schema.edges = [];
+      for (const n of schema.nodes) {
+        if (!Array.isArray(n.fields)) n.fields = [];
+        if (!Array.isArray(n.outputs)) n.outputs = [{id:'out', label:'далее'}];
+        if (typeof n.x !== 'number') n.x = 80;
+        if (typeof n.y !== 'number') n.y = 80;
+      }
+    }
+
+    async function createNewSchema() {
+      const schema = makeSchema('Новая схема');
+      await dbPut(schema);
+      state.schemas.push(schema);
+      await openSchema(schema.id);
+      schemaTitle.focus();
+      schemaTitle.select();
+      showToast('Схема создана');
+    }
+
+    async function duplicateCurrentSchema() {
+      if (!state.schema) return;
+      const copy = JSON.parse(JSON.stringify(state.schema));
+      copy.id = uid('s');
+      copy.name = (copy.name || 'Схема') + ' (копия)';
+      copy.createdAt = now();
+      copy.updatedAt = now();
+      // regenerate ids to avoid collisions
+      const nodeIdMap = {};
+      copy.nodes.forEach(n => { const old = n.id; n.id = uid('n'); nodeIdMap[old] = n.id; n.fields.forEach(f => f.id = uid('f')); });
+      copy.edges.forEach(e => { e.id = uid('e'); e.fromNode = nodeIdMap[e.fromNode] || e.fromNode; e.toNode = nodeIdMap[e.toNode] || e.toNode; });
+      await dbPut(copy);
+      state.schemas.push(copy);
+      await openSchema(copy.id);
+      showToast('Схема продублирована');
+    }
+
+    async function deleteCurrentSchema() {
+      if (!state.schema) return;
+      const name = state.schema.name || 'Схема';
+      if (!confirm(`Удалить схему «${name}»? Это нельзя отменить.`)) return;
+      await dbDelete(state.schema.id);
+      state.schemas = state.schemas.filter(s => s.id !== state.schema.id);
+      state.schema = null;
+      state.currentId = null;
+      if (state.schemas.length > 0) {
+        await openSchema(state.schemas.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0].id);
+      } else {
+        await createNewSchema();
+      }
+      showToast('Схема удалена');
+    }
+
+    // -------------------- Rendering --------------------
+    function renderAll() {
+      renderWorldTransform();
+      renderNodes();
+      renderEdges();
+      updateEmptyState();
+    }
+
+    function renderWorldTransform() {
+      const c = state.schema.canvas;
+      world.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.zoom})`;
+      const size = 28 * c.zoom;
+      gridBg.style.backgroundSize = `${size}px ${size}px`;
+      gridBg.style.backgroundPosition = `${c.x}px ${c.y}px`;
+      zoomIndicator.textContent = Math.round(c.zoom * 100) + '%';
+      $('btnZoomReset').textContent = Math.round(c.zoom * 100) + '%';
+    }
+
+    function updateEmptyState() {
+      const has = state.schema && state.schema.nodes.length > 0;
+      emptyState.style.display = has ? 'none' : 'flex';
+    }
+
+    function nodeById(id) { return state.schema.nodes.find(n => n.id === id); }
+
+    function renderNodes() {
+      nodesLayer.innerHTML = '';
+      if (!state.schema) return;
+      for (const node of state.schema.nodes) {
+        nodesLayer.appendChild(renderNode(node));
+      }
+    }
+
+    function renderNode(node) {
+      const el = document.createElement('div');
+      el.className = 'node' + (node.id === state.selectedNodeId ? ' selected' : '');
+      el.dataset.id = node.id;
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+      el.style.borderColor = node.id === state.selectedNodeId ? node.color || '#7c93ff' : '#3a4150';
+
+      // Header
+      const head = document.createElement('div');
+      head.className = 'node-head';
+      head.style.background = `linear-gradient(180deg, ${hexToRgba(node.color || '#6c8cff', 0.22)}, rgba(0,0,0,0))`;
+
+      const icon = document.createElement('span');
+      icon.className = 'node-icon';
+      icon.textContent = nodeIcon(node);
+
+      const title = document.createElement('input');
+      title.className = 'node-title';
+      title.value = node.title || '';
+      title.placeholder = 'Название ноды';
+      title.addEventListener('input', (e) => { node.title = e.target.value; markDirty(); });
+      title.addEventListener('mousedown', (e) => e.stopPropagation());
+      title.addEventListener('keydown', (e) => e.stopPropagation());
+
+      const badge = document.createElement('span');
+      badge.className = 'node-type-badge';
+      badge.textContent = (NODE_TEMPLATES[node.type] && NODE_TEMPLATES[node.type].label) || 'Нода';
+
+      const del = document.createElement('button');
+      del.className = 'node-del';
+      del.title = 'Удалить ноду';
+      del.innerHTML = '×';
+      del.addEventListener('click', (e) => { e.stopPropagation(); deleteNode(node.id); });
+      del.addEventListener('mousedown', (e) => e.stopPropagation());
+
+      head.append(icon, title, badge, del);
+
+      // Drag handling on head
+      head.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target === title) return; // allow focus
+        e.stopPropagation();
+        selectNode(node.id);
+        startNodeDrag(e, node);
+      });
+
+      // Input port (left side) on header area
+      const inPort = document.createElement('div');
+      inPort.className = 'port input';
+      inPort.title = 'Вход (сюда тянут линию)';
+      inPort.dataset.port = 'in';
+      inPort.dataset.nodeId = node.id;
+      inPort.style.top = '21px';
+      inPort.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
+      inPort.addEventListener('mouseup', (e) => { e.stopPropagation(); finishConnection(node.id, 'in'); });
+      head.appendChild(inPort);
+
+      el.appendChild(head);
+
+      // Body / fields
+      const body = document.createElement('div');
+      body.className = 'node-body';
+      for (const field of node.fields) {
+        body.appendChild(renderField(node, field));
+      }
+      el.appendChild(body);
+
+      // Footer: add field
+      const foot = document.createElement('div');
+      foot.className = 'node-foot';
+      const addBtn = document.createElement('button');
+      addBtn.className = 'add-field-btn';
+      addBtn.textContent = '+ поле';
+      addBtn.addEventListener('click', (e) => { e.stopPropagation(); addField(node.id); });
+      addBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      foot.appendChild(addBtn);
+
+      // add output port button for custom flexibility
+      const addOutBtn = document.createElement('button');
+      addOutBtn.className = 'add-field-btn';
+      addOutBtn.textContent = '+ выход';
+      addOutBtn.title = 'Добавить выходной порт';
+      addOutBtn.addEventListener('click', (e) => { e.stopPropagation(); addOutput(node.id); });
+      addOutBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      foot.appendChild(addOutBtn);
+      el.appendChild(foot);
+
+      // Output ports
+      const portsWrap = document.createElement('div');
+      portsWrap.className = 'node-ports';
+      const portsTitle = document.createElement('div');
+      portsTitle.className = 'node-ports-title';
+      portsTitle.textContent = 'ВЫХОДЫ';
+      portsWrap.appendChild(portsTitle);
+
+      node.outputs.forEach((out, idx) => {
+        const row = document.createElement('div');
+        row.className = 'port-row';
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = out.label || ('выход ' + (idx+1));
+        name.title = 'Двойной клик — переименовать';
+        name.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          const v = prompt('Название выхода:', out.label || '');
+          if (v !== null) { out.label = v.trim() || out.label; markDirty(); renderAll(); }
+        });
+        name.addEventListener('mousedown', (e) => e.stopPropagation());
+
+        const outPort = document.createElement('div');
+        outPort.className = 'port output';
+        outPort.title = 'Выход: потяните линию к входу другой ноды';
+        outPort.dataset.port = out.id;
+        outPort.dataset.nodeId = node.id;
+        outPort.addEventListener('mousedown', (e) => {
+          e.stopPropagation(); e.preventDefault();
+          startConnection(node.id, out.id, e);
+        });
+
+        // remove output (if more than 1)
+        row.appendChild(name);
+        if (node.outputs.length > 1) {
+          const rem = document.createElement('button');
+          rem.className = 'field-remove';
+          rem.style.marginRight = '10px';
+          rem.textContent = '×';
+          rem.title = 'Удалить выход';
+          rem.addEventListener('click', (e) => { e.stopPropagation(); removeOutput(node.id, out.id); });
+          rem.addEventListener('mousedown', (e)=>e.stopPropagation());
+          row.appendChild(rem);
+        }
+        row.appendChild(outPort);
+        portsWrap.appendChild(row);
+      });
+      el.appendChild(portsWrap);
+
+      // Select on click
+      el.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        selectNode(node.id);
+      });
+
+      return el;
+    }
+
+    function renderField(node, field) {
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+
+      const labelRow = document.createElement('div');
+      labelRow.className = 'field-label-row';
+
+      const label = document.createElement('div');
+      label.className = 'field-label';
+      label.textContent = field.label || 'Поле';
+      label.contentEditable = 'true';
+      label.spellcheck = false;
+      label.addEventListener('input', () => { field.label = label.textContent.trim(); markDirty(); });
+      label.addEventListener('mousedown', (e) => e.stopPropagation());
+      label.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); label.blur(); } });
+      label.addEventListener('blur', () => { if (!field.label) { field.label = 'Поле'; label.textContent = 'Поле'; markDirty(); } });
+
+      const remove = document.createElement('button');
+      remove.className = 'field-remove';
+      remove.title = 'Удалить поле';
+      remove.textContent = '×';
+      remove.addEventListener('click', (e) => { e.stopPropagation(); removeField(node.id, field.id); });
+      remove.addEventListener('mousedown', (e) => e.stopPropagation());
+
+      labelRow.append(label, remove);
+      wrap.appendChild(labelRow);
+
+      let input;
+      if (field.kind === 'textarea') {
+        input = document.createElement('textarea');
+        input.className = 'field-textarea';
+        input.rows = 2;
+      } else {
+        input = document.createElement('input');
+        input.className = 'field-input';
+        input.type = 'text';
+      }
+      input.value = field.value || '';
+      input.placeholder = '...';
+      input.addEventListener('input', (e) => { field.value = e.target.value; markDirty(); });
+      input.addEventListener('mousedown', (e) => e.stopPropagation());
+      input.addEventListener('keydown', (e) => e.stopPropagation());
+      input.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+      wrap.appendChild(input);
+      return wrap;
+    }
+
+    function nodeIcon(node) {
+      const tpl = NODE_TEMPLATES[node.type];
+      return tpl ? tpl.icon : '🧩';
+    }
+
+    function hexToRgba(hex, a) {
+      const h = (hex || '#6c8cff').replace('#','');
+      const full = h.length === 3 ? h.split('').map(c=>c+c).join('') : h;
+      const n = parseInt(full, 16);
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    // -------------------- Edges / geometry --------------------
+    function getPortWorldPos(nodeId, portId, isInput) {
+      // Find port element
+      const selector = `.port[data-node-id="${CSS.escape(nodeId)}"][data-port="${CSS.escape(portId)}"]`;
+      const portEl = nodesLayer.querySelector(selector);
+      const node = nodeById(nodeId);
+      if (!node) return { x: 0, y: 0 };
+
+      if (portEl) {
+        const portRect = portEl.getBoundingClientRect();
+        const worldRect = world.getBoundingClientRect();
+        const zoom = state.schema.canvas.zoom;
+        const x = (portRect.left + portRect.width / 2 - worldRect.left) / zoom;
+        const y = (portRect.top + portRect.height / 2 - worldRect.top) / zoom;
+        return { x, y };
+      }
+      // Fallback
+      const w = 300;
+      const yBase = node.y + 30;
+      if (isInput) return { x: node.x, y: yBase };
+      const outIdx = Math.max(0, node.outputs.findIndex(o => o.id === portId));
+      return { x: node.x + w, y: node.y + 120 + outIdx * 26 };
+    }
+
+    function edgePathD(from, to) {
+      const dx = Math.max(60, Math.abs(to.x - from.x) * 0.45);
+      const c1x = from.x + dx;
+      const c1y = from.y;
+      const c2x = to.x - dx;
+      const c2y = to.y;
+      return `M ${from.x} ${from.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${to.x} ${to.y}`;
+    }
+
+    function renderEdges() {
+      edgesGroup.innerHTML = '';
+      if (!state.schema) return;
+      for (const edge of state.schema.edges) {
+        const from = getPortWorldPos(edge.fromNode, edge.fromPort, false);
+        const to = getPortWorldPos(edge.toNode, 'in', true);
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', edgePathD(from, to));
+        path.setAttribute('class', 'edge-path' + (edge.id === state.selectedEdgeId ? ' selected' : ''));
+        path.setAttribute('marker-end', edge.id === state.selectedEdgeId ? 'url(#arrow-selected)' : 'url(#arrow)');
+        path.dataset.id = edge.id;
+        path.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          selectEdge(edge.id);
+        });
+        path.addEventListener('click', (e) => e.stopPropagation());
+        edgesGroup.appendChild(path);
+      }
+    }
+
+    function refreshEdges() {
+      // re-render edges only (after node drag or DOM changes)
+      renderEdges();
+    }
+
+    // -------------------- Selection & CRUD --------------------
+    function selectNode(id) {
+      state.selectedNodeId = id;
+      state.selectedEdgeId = null;
+      // update classes without full rerender for speed? simpler to rerender nodes/edges
+      document.querySelectorAll('.node').forEach(n => {
+        const on = n.dataset.id === id;
+        n.classList.toggle('selected', on);
+        const node = nodeById(n.dataset.id);
+        n.style.borderColor = on ? (node && node.color || '#7c93ff') : '#3a4150';
+      });
+      document.querySelectorAll('.edge-path').forEach(p => {
+        if (p.id === 'tempEdge') return;
+        p.classList.remove('selected');
+        p.setAttribute('marker-end', 'url(#arrow)');
+      });
+    }
+
+    function selectEdge(id) {
+      state.selectedEdgeId = id;
+      state.selectedNodeId = null;
+      document.querySelectorAll('.node').forEach(n => {
+        n.classList.remove('selected');
+        n.style.borderColor = '#3a4150';
+      });
+      renderEdges();
+    }
+
+    function clearSelection() {
+      state.selectedNodeId = null;
+      state.selectedEdgeId = null;
+      document.querySelectorAll('.node').forEach(n => { n.classList.remove('selected'); n.style.borderColor = '#3a4150'; });
+      renderEdges();
+    }
+
+    function addNode(type, atCenter) {
+      if (!state.schema) return;
+      let x, y;
+      if (atCenter) {
+        const rect = canvasWrap.getBoundingClientRect();
+        const c = state.schema.canvas;
+        x = (rect.width / 2 - c.x) / c.zoom - 150;
+        y = (rect.height / 2 - c.y) / c.zoom - 80;
+      } else {
+        x = 120 + Math.random() * 120;
+        y = 80 + Math.random() * 80;
+      }
+      const node = makeNode(type, x, y);
+      state.schema.nodes.push(node);
+      markDirty();
+      renderNodes();
+      renderEdges();
+      updateEmptyState();
+      selectNode(node.id);
+    }
+
+    function deleteNode(id) {
+      if (!state.schema) return;
+      state.schema.nodes = state.schema.nodes.filter(n => n.id !== id);
+      state.schema.edges = state.schema.edges.filter(e => e.fromNode !== id && e.toNode !== id);
+      if (state.selectedNodeId === id) state.selectedNodeId = null;
+      markDirty();
+      renderNodes();
+      renderEdges();
+      updateEmptyState();
+    }
+
+    function addField(nodeId) {
+      const node = nodeById(nodeId);
+      if (!node) return;
+      node.fields.push({ id: uid('f'), label: 'Новое поле', kind: 'text', value: '' });
+      markDirty();
+      renderNodes();
+      renderEdges();
+      selectNode(nodeId);
+    }
+
+    function removeField(nodeId, fieldId) {
+      const node = nodeById(nodeId);
+      if (!node) return;
+      node.fields = node.fields.filter(f => f.id !== fieldId);
+      markDirty();
+      renderNodes();
+      renderEdges();
+      selectNode(nodeId);
+    }
+
+    function addOutput(nodeId) {
+      const node = nodeById(nodeId);
+      if (!node) return;
+      const n = node.outputs.length + 1;
+      node.outputs.push({ id: 'out' + n + '_' + Math.random().toString(36).slice(2,6), label: 'выход ' + n });
+      markDirty();
+      renderNodes();
+      renderEdges();
+      selectNode(nodeId);
+    }
+
+    function removeOutput(nodeId, portId) {
+      const node = nodeById(nodeId);
+      if (!node) return;
+      node.outputs = node.outputs.filter(o => o.id !== portId);
+      state.schema.edges = state.schema.edges.filter(e => !(e.fromNode === nodeId && e.fromPort === portId));
+      markDirty();
+      renderNodes();
+      renderEdges();
+      selectNode(nodeId);
+    }
+
+    // -------------------- Pan / Zoom --------------------
+    function screenToWorld(clientX, clientY) {
+      const rect = canvasWrap.getBoundingClientRect();
+      const c = state.schema.canvas;
+      return {
+        x: (clientX - rect.left - c.x) / c.zoom,
+        y: (clientY - rect.top - c.y) / c.zoom
+      };
+    }
+
+    canvasWrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      // only pan when clicking background / grid / svg empty
+      const onNode = e.target.closest('.node');
+      const onEdge = e.target.closest('.edge-path');
+      const onPort = e.target.closest('.port');
+      if (onNode || onPort) return;
+      if (onEdge) return; // handled by edge
+      clearSelection();
+      state.panning = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: state.schema.canvas.x,
+        origY: state.schema.canvas.y
+      };
+      canvasWrap.classList.add('panning');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (state.panning) {
+        const dx = e.clientX - state.panning.startX;
+        const dy = e.clientY - state.panning.startY;
+        state.schema.canvas.x = state.panning.origX + dx;
+        state.schema.canvas.y = state.panning.origY + dy;
+        renderWorldTransform();
+        return;
+      }
+      if (state.draggingNode) {
+        const p = screenToWorld(e.clientX, e.clientY);
+        const node = nodeById(state.draggingNode.nodeId);
+        if (node) {
+          node.x = Math.round(p.x - state.draggingNode.offsetX);
+          node.y = Math.round(p.y - state.draggingNode.offsetY);
+          const el = nodesLayer.querySelector(`.node[data-id="${CSS.escape(node.id)}"]`);
+          if (el) { el.style.left = node.x + 'px'; el.style.top = node.y + 'px'; }
+          refreshEdges();
+        }
+        return;
+      }
+      if (state.connecting) {
+        const p = screenToWorld(e.clientX, e.clientY);
+        const from = getPortWorldPos(state.connecting.nodeId, state.connecting.portId, false);
+        tempEdge.style.display = 'block';
+        tempEdge.setAttribute('d', edgePathD(from, p));
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (state.panning) {
+        state.panning = null;
+        canvasWrap.classList.remove('panning');
+        markDirty(); // save canvas position
+      }
+      if (state.draggingNode) {
+        state.draggingNode = null;
+        markDirty();
+      }
+      if (state.connecting) {
+        // If dropped over an input port, finishConnection handles it (mouseup on port).
+        // Otherwise cancel.
+        // Use a small timeout so port mouseup fires first.
+        const conn = state.connecting;
+        setTimeout(() => {
+          if (state.connecting === conn) {
+            cancelConnection();
+          }
+        }, 0);
+      }
+    });
+
+    canvasWrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!state.schema) return;
+      const rect = canvasWrap.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      const c = state.schema.canvas;
+      const oldZoom = c.zoom;
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      const newZoom = clamp(oldZoom * factor, 0.25, 2.2);
+      // zoom toward cursor
+      c.x = mouseX - (mouseX - c.x) * (newZoom / oldZoom);
+      c.y = mouseY - (mouseY - c.y) * (newZoom / oldZoom);
+      c.zoom = newZoom;
+      renderWorldTransform();
+      // don't mark dirty on every wheel tick too aggressively; debounce save
+      markDirty();
+    }, { passive: false });
+
+    function startNodeDrag(e, node) {
+      const p = screenToWorld(e.clientX, e.clientY);
+      state.draggingNode = {
+        nodeId: node.id,
+        offsetX: p.x - node.x,
+        offsetY: p.y - node.y
+      };
+    }
+
+    // -------------------- Connections --------------------
+    function startConnection(nodeId, portId, e) {
+      const p = screenToWorld(e.clientX, e.clientY);
+      state.connecting = { nodeId, portId, startX: p.x, startY: p.y };
+      canvasWrap.classList.add('connecting');
+      tempEdge.style.display = 'block';
+      const from = getPortWorldPos(nodeId, portId, false);
+      tempEdge.setAttribute('d', edgePathD(from, p));
+    }
+
+    function finishConnection(targetNodeId, targetPort) {
+      if (!state.connecting) return;
+      const { nodeId, portId } = state.connecting;
+      // no self-connection
+      if (nodeId === targetNodeId) { cancelConnection(); return; }
+      // avoid duplicate
+      const exists = state.schema.edges.some(ed =>
+        ed.fromNode === nodeId && ed.fromPort === portId && ed.toNode === targetNodeId
+      );
+      if (!exists) {
+        state.schema.edges.push({
+          id: uid('e'),
+          fromNode: nodeId,
+          fromPort: portId,
+          toNode: targetNodeId,
+          toPort: 'in'
+        });
+        markDirty();
+      }
+      cancelConnection();
+      renderEdges();
+    }
+
+    function cancelConnection() {
+      state.connecting = null;
+      canvasWrap.classList.remove('connecting');
+      tempEdge.style.display = 'none';
+      tempEdge.setAttribute('d', '');
+    }
+
+    // -------------------- Export / Import --------------------
+    function schemaToExport(schema) {
+      // Clean copy for export
+      return {
+        format: 'plan-schemer/v1',
+        exportedAt: new Date().toISOString(),
+        schema: {
+          id: schema.id,
+          name: schema.name,
+          createdAt: schema.createdAt,
+          updatedAt: schema.updatedAt,
+          canvas: schema.canvas,
+          nodes: schema.nodes.map(n => ({
+            id: n.id,
+            type: n.type,
+            title: n.title,
+            x: n.x,
+            y: n.y,
+            color: n.color,
+            fields: n.fields.map(f => ({ id: f.id, label: f.label, kind: f.kind, value: f.value })),
+            outputs: n.outputs.map(o => ({ id: o.id, label: o.label }))
+          })),
+          edges: schema.edges.map(e => ({
+            id: e.id,
+            fromNode: e.fromNode,
+            fromPort: e.fromPort,
+            toNode: e.toNode,
+            toPort: e.toPort
+          }))
+        }
+      };
+    }
+
+    function downloadJson() {
+      if (!state.schema) return;
+      const data = schemaToExport(state.schema);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      const safeName = (state.schema.name || 'schema').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'schema';
+      a.href = URL.createObjectURL(blob);
+      a.download = safeName + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showToast('JSON скачан');
+    }
+
+    async function copyJson() {
+      if (!state.schema) return;
+      const data = schemaToExport(state.schema);
+      const text = JSON.stringify(data, null, 2);
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('JSON скопирован');
+      } catch (e) {
+        // fallback
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('JSON скопирован');
+      }
+    }
+
+    async function importJsonFile(file) {
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        let schema = null;
+        if (data && data.schema && data.schema.nodes) {
+          schema = data.schema;
+        } else if (data && data.nodes && Array.isArray(data.nodes)) {
+          // accept raw schema
+          schema = data;
+        } else {
+          throw new Error('Не похож на схему');
+        }
+        // Normalize/import as new schema (new id to avoid collision)
+        const imported = {
+          id: uid('s'),
+          name: (schema.name || 'Импортированная схема'),
+          createdAt: schema.createdAt || now(),
+          updatedAt: now(),
+          canvas: schema.canvas && typeof schema.canvas === 'object'
+            ? { x: +schema.canvas.x || 60, y: +schema.canvas.y || 40, zoom: clamp(+schema.canvas.zoom || 1, 0.25, 2.2) }
+            : { x: 60, y: 40, zoom: 1 },
+          nodes: Array.isArray(schema.nodes) ? schema.nodes.map(n => normalizeNode(n)) : [],
+          edges: Array.isArray(schema.edges) ? schema.edges.map(e => normalizeEdge(e)).filter(Boolean) : []
+        };
+        // Keep only edges that reference existing nodes/ports
+        const nodeIds = new Set(imported.nodes.map(n => n.id));
+        imported.edges = imported.edges.filter(e => nodeIds.has(e.fromNode) && nodeIds.has(e.toNode));
+        await dbPut(imported);
+        state.schemas.push(imported);
+        await openSchema(imported.id);
+        showToast('Схема импортирована');
+      } catch (err) {
+        console.error(err);
+        alert('Не удалось импортировать JSON: ' + (err.message || err));
+      }
+    }
+
+    function normalizeNode(n) {
+      const type = (n && n.type && NODE_TEMPLATES[n.type]) ? n.type : (n && n.type ? n.type : 'custom');
+      const tpl = NODE_TEMPLATES[type] || NODE_TEMPLATES.custom;
+      const node = {
+        id: (n && n.id) ? String(n.id) : uid('n'),
+        type,
+        title: (n && n.title) ? String(n.title) : tpl.label,
+        x: (n && typeof n.x === 'number') ? n.x : 100,
+        y: (n && typeof n.y === 'number') ? n.y : 100,
+        color: (n && n.color) ? String(n.color) : tpl.color,
+        fields: Array.isArray(n && n.fields) ? n.fields.map(f => ({
+          id: (f && f.id) ? String(f.id) : uid('f'),
+          label: (f && f.label) ? String(f.label) : 'Поле',
+          kind: (f && f.kind === 'textarea') ? 'textarea' : 'text',
+          value: (f && f.value != null) ? String(f.value) : ''
+        })) : tpl.fields.map(f => ({ id: uid('f'), label: f.label, kind: f.type, value: '' })),
+        outputs: Array.isArray(n && n.outputs) && n.outputs.length ? n.outputs.map((o, i) => ({
+          id: (o && o.id) ? String(o.id) : ('out' + (i+1)),
+          label: (o && o.label) ? String(o.label) : 'выход'
+        })) : tpl.outputs.map(o => ({ id: o.id, label: o.label }))
+      };
+      if (node.fields.length === 0) node.fields.push({ id: uid('f'), label: 'Поле', kind: 'text', value: '' });
+      return node;
+    }
+
+    function normalizeEdge(e) {
+      if (!e || !e.fromNode || !e.toNode) return null;
+      return {
+        id: e.id ? String(e.id) : uid('e'),
+        fromNode: String(e.fromNode),
+        fromPort: e.fromPort ? String(e.fromPort) : 'out',
+        toNode: String(e.toNode),
+        toPort: e.toPort ? String(e.toPort) : 'in'
+      };
+    }
+
+    // -------------------- UI wiring --------------------
+    function setupUI() {
+      $('btnNewSchema').addEventListener('click', createNewSchema);
+      $('btnDeleteSchema').addEventListener('click', deleteCurrentSchema);
+
+      $('schemaSearch').addEventListener('input', renderSchemaList);
+
+      schemaTitle.addEventListener('input', () => {
+        if (!state.schema) return;
+        state.schema.name = schemaTitle.value;
+        markDirty();
+      });
+
+      // Add node menu
+      const addBtn = $('btnAddNodeMenu');
+      const menu = $('addNodeMenu');
+      addBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        menu.classList.toggle('open');
+      });
+      menu.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-add-node]');
+        if (!btn) return;
+        addNode(btn.getAttribute('data-add-node'), true);
+        menu.classList.remove('open');
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#addNodeDropdown')) menu.classList.remove('open');
+      });
+
+      // Export / import
+      $('btnExport').addEventListener('click', downloadJson);
+      $('btnCopyJson').addEventListener('click', copyJson);
+      $('btnImport').addEventListener('click', () => $('importFile').click());
+      $('btnDuplicate').addEventListener('click', duplicateCurrentSchema);
+      $('importFile').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) await importJsonFile(file);
+        e.target.value = '';
+      });
+
+      // Zoom
+      $('btnZoomIn').addEventListener('click', () => zoomBy(1.12));
+      $('btnZoomOut').addEventListener('click', () => zoomBy(0.89));
+      $('btnZoomReset').addEventListener('click', () => { state.schema.canvas.zoom = 1; renderWorldTransform(); markDirty(); });
+
+      // Keyboard
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          cancelConnection();
+          menu.classList.remove('open');
+          clearSelection();
+          return;
+        }
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        const editing = tag === 'input' || tag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable);
+        if (editing) return;
+
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (state.selectedEdgeId) {
+            state.schema.edges = state.schema.edges.filter(ed => ed.id !== state.selectedEdgeId);
+            state.selectedEdgeId = null;
+            markDirty();
+            renderEdges();
+            e.preventDefault();
+          } else if (state.selectedNodeId) {
+            deleteNode(state.selectedNodeId);
+            e.preventDefault();
+          }
+        }
+        // Quick add shortcuts
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.key === 'n') { addNode('action', true); }
+        }
+      });
+
+      // Re-render edges on resize (port positions change)
+      window.addEventListener('resize', () => { if (state.schema) refreshEdges(); });
+
+      // Double click on canvas background adds a node (custom-ish action?) -> open feel: add action node
+      canvasWrap.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.node') || e.target.closest('.port')) return;
+        const p = screenToWorld(e.clientX, e.clientY);
+        const node = makeNode('action', p.x - 150, p.y - 40);
+        state.schema.nodes.push(node);
+        markDirty();
+        renderNodes();
+        renderEdges();
+        updateEmptyState();
+        selectNode(node.id);
+      });
+    }
+
+    function zoomBy(factor) {
+      if (!state.schema) return;
+      const rect = canvasWrap.getBoundingClientRect();
+      const mouseX = rect.width / 2;
+      const mouseY = rect.height / 2;
+      const c = state.schema.canvas;
+      const oldZoom = c.zoom;
+      const newZoom = clamp(oldZoom * factor, 0.25, 2.2);
+      c.x = mouseX - (mouseX - c.x) * (newZoom / oldZoom);
+      c.y = mouseY - (mouseY - c.y) * (newZoom / oldZoom);
+      c.zoom = newZoom;
+      renderWorldTransform();
+      markDirty();
+    }
+
+    // -------------------- Init --------------------
+    async function init() {
+      setupUI();
+      try {
+        await loadSchemas();
+      } catch (e) {
+        console.error('DB error', e);
+        alert('Не удалось открыть IndexedDB. Проверьте настройки браузера.');
+        state.schemas = [];
+      }
+
+      if (state.schemas.length === 0) {
+        const demo = makeSchema('Мой первый план');
+        // Add a small demo to show how it works
+        const n1 = makeNode('goal', 80, 80);
+        n1.title = 'Цель проекта';
+        n1.fields[0].value = 'Сделать ...';
+        n1.fields[1].value = 'Чтобы ...';
+        n1.fields[2].value = 'Готово, когда ...';
+
+        const n2 = makeNode('condition', 450, 60);
+        n2.title = 'Проверка условия';
+        n2.fields[0].value = 'Если есть доступ к ...';
+        n2.fields[1].value = 'Делаем вариант A';
+        n2.fields[2].value = 'Делаем вариант B';
+
+        const n3 = makeNode('action', 830, 40);
+        n3.title = 'Вариант A';
+        n3.fields[0].value = 'Сделать ...';
+        n3.fields[1].value = '';
+
+        const n4 = makeNode('action', 830, 280);
+        n4.title = 'Вариант B';
+        n4.fields[0].value = 'Сделать ...';
+        n4.fields[1].value = '';
+
+        demo.nodes = [n1, n2, n3, n4];
+        demo.edges = [
+          { id: uid('e'), fromNode: n1.id, fromPort: 'out', toNode: n2.id, toPort: 'in' },
+          { id: uid('e'), fromNode: n2.id, fromPort: 'yes', toNode: n3.id, toPort: 'in' },
+          { id: uid('e'), fromNode: n2.id, fromPort: 'no', toNode: n4.id, toPort: 'in' }
+        ];
+        demo.canvas = { x: 40, y: 40, zoom: 0.92 };
+        await dbPut(demo);
+        state.schemas = [demo];
+        await openSchema(demo.id);
+      } else {
+        state.schemas.sort((a,b) => (b.updatedAt||0)-(a.updatedAt||0));
+        await openSchema(state.schemas[0].id);
+      }
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
