@@ -190,7 +190,9 @@
       border: 1px solid var(--line2);
       border-radius: 10px;
       padding: 6px;
-      min-width: 210px;
+      min-width: 250px;
+      max-height: min(72vh, 560px);
+      overflow-y: auto;
       box-shadow: var(--shadow);
       z-index: 50;
       display: none;
@@ -263,7 +265,7 @@
     /* Node */
     .node {
       position: absolute;
-      width: 300px;
+      width: 340px;
       background: #20242c;
       border: 1px solid #3a4150;
       border-radius: 12px;
@@ -346,12 +348,12 @@
       border: 1px solid #3a4150;
       border-radius: 7px;
       padding: 8px 9px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--text);
       outline: none;
     }
     .field-input:focus, .field-textarea:focus { border-color: var(--accent2); }
-    .field-textarea { min-height: 56px; resize: vertical; line-height: 1.45; }
+    .field-textarea { min-height: 72px; resize: vertical; line-height: 1.5; font-size: 12.5px; }
     .node-foot {
       padding: 0 12px 10px;
       display: flex;
@@ -483,7 +485,9 @@
     .ctx-menu {
       position: fixed;
       z-index: 500;
-      min-width: 220px;
+      min-width: 250px;
+      max-height: min(80vh, 640px);
+      overflow-y: auto;
       background: #1f232b;
       border: 1px solid #4a5262;
       border-radius: 10px;
@@ -492,12 +496,19 @@
       display: none;
     }
     .ctx-menu.open { display: block; }
-    .ctx-menu .ctx-title {
-      font-size: 11px;
+    .ctx-title {
+      font-size: 10.5px;
       color: #8f98a8;
-      padding: 8px 10px 6px;
+      padding: 8px 10px 5px;
       text-transform: uppercase;
-      letter-spacing: .04em;
+      letter-spacing: .06em;
+      font-weight: 700;
+    }
+    .ctx-menu .hint, .menu .hint {
+      color: #7f8795;
+      font-size: 11px;
+      margin-left: auto;
+      padding-left: 10px;
     }
     .ctx-menu button {
       display: flex;
@@ -550,15 +561,7 @@
         <div class="toolbar">
           <div class="dropdown" id="addNodeDropdown">
             <button class="btn primary" id="btnAddNodeMenu">+ Нода</button>
-            <div class="menu" id="addNodeMenu">
-              <button data-add-node="goal"><span>🎯</span> Цель <span class="hint">что нужно</span></button>
-              <button data-add-node="condition"><span>❓</span> Условие <span class="hint">если / то / иначе</span></button>
-              <button data-add-node="action"><span>⚙️</span> Действие <span class="hint">шаг</span></button>
-              <button data-add-node="context"><span>📦</span> Контекст <span class="hint">данные</span></button>
-              <button data-add-node="note"><span>📝</span> Заметка <span class="hint">текст</span></button>
-              <div class="menu-sep"></div>
-              <button data-add-node="custom"><span>🧩</span> Кастом <span class="hint">свои поля</span></button>
-            </div>
+            <div class="menu" id="addNodeMenu"></div>
           </div>
 
           <div class="sep"></div>
@@ -637,31 +640,150 @@
 
     // -------------------- Templates --------------------
     const NODE_TEMPLATES = {
-      goal:    { label: 'Цель',     icon: '🎯', color: '#6c8cff', fields: [
-        {label:'Что нужно', type:'textarea', value:''},
-        {label:'Зачем / контекст', type:'text', value:''},
-        {label:'Критерий готовности', type:'text', value:''}
-      ], outputs:[{id:'out', label:'далее'}] },
-      condition:{ label: 'Условие', icon: '❓', color: '#f0a45c', fields: [
-        {label:'Если (условие)', type:'textarea', value:''},
-        {label:'То (действие/результат)', type:'textarea', value:''},
-        {label:'Иначе', type:'textarea', value:''}
-      ], outputs:[{id:'yes', label:'да / то'}, {id:'no', label:'нет / иначе'}] },
-      action:  { label: 'Действие', icon: '⚙️', color: '#5cc9a7', fields: [
-        {label:'Что сделать', type:'textarea', value:''},
-        {label:'Детали / ограничения', type:'textarea', value:''}
-      ], outputs:[{id:'out', label:'далее'}] },
-      context: { label: 'Контекст', icon: '📦', color: '#9b8cf2', fields: [
-        {label:'Название', type:'text', value:''},
-        {label:'Содержимое / данные', type:'textarea', value:''}
-      ], outputs:[{id:'out', label:'далее'}] },
-      note:    { label: 'Заметка',  icon: '📝', color: '#8a9099', fields: [
-        {label:'Текст', type:'textarea', value:''}
-      ], outputs:[{id:'out', label:'далее'}] },
-      custom:  { label: 'Кастом',   icon: '🧩', color: '#e07a9a', fields: [
-        {label:'Поле 1', type:'text', value:''}
-      ], outputs:[{id:'out', label:'далее'}] }
+      // --- смысл ---
+      goal: { label: 'Цель', icon: '🎯', color: '#6c8cff', group: 'Смысл',
+        hint: 'чего добиваемся',
+        fields: [
+          {label:'Цель', type:'textarea', value:''},
+          {label:'Зачем / мотивация', type:'textarea', value:''},
+          {label:'Критерий готовности', type:'text', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      idea: { label: 'Идея', icon: '💡', color: '#f2c94c', group: 'Смысл',
+        hint: 'концепт, замысел',
+        fields: [
+          {label:'Суть идеи', type:'textarea', value:''},
+          {label:'Ключевые свойства', type:'textarea', value:''},
+          {label:'Ограничения / антицели', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      // --- структура ---
+      entity: { label: 'Объект', icon: '🧱', color: '#e0894c', group: 'Структура',
+        hint: 'сущность, предмет, блок',
+        fields: [
+          {label:'Что это', type:'textarea', value:''},
+          {label:'Свойства / параметры', type:'textarea', value:''},
+          {label:'Состояние', type:'textarea', value:''},
+          {label:'Поведение', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      component: { label: 'Компонент', icon: '🧩', color: '#5cc9a7', group: 'Структура',
+        hint: 'модуль, подсистема',
+        fields: [
+          {label:'Ответственность', type:'textarea', value:''},
+          {label:'Входы', type:'textarea', value:''},
+          {label:'Выходы', type:'textarea', value:''},
+          {label:'Зависимости', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      interface: { label: 'Интерфейс', icon: '🔌', color: '#56b6e8', group: 'Структура',
+        hint: 'связь, API, событие',
+        fields: [
+          {label:'Кто/что вызывает', type:'text', value:''},
+          {label:'Вход (данные / параметры)', type:'textarea', value:''},
+          {label:'Выход (результат)', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      // --- логика ---
+      event: { label: 'Событие', icon: '⚡', color: '#f0a45c', group: 'Логика',
+        hint: 'триггер, что происходит',
+        fields: [
+          {label:'Когда происходит', type:'textarea', value:''},
+          {label:'Источник', type:'text', value:''},
+          {label:'Данные события', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      condition: { label: 'Условие', icon: '❓', color: '#e8b45c', group: 'Логика',
+        hint: 'если / то / иначе',
+        fields: [
+          {label:'Если (условие)', type:'textarea', value:''},
+          {label:'То (результат)', type:'textarea', value:''},
+          {label:'Иначе', type:'textarea', value:''}
+        ], outputs:[{id:'yes', label:'да / то'}, {id:'no', label:'нет / иначе'}] },
+
+      rule: { label: 'Правило', icon: '📜', color: '#c49a6c', group: 'Логика',
+        hint: 'механика, закон',
+        fields: [
+          {label:'Условие применения', type:'textarea', value:''},
+          {label:'Результат', type:'textarea', value:''},
+          {label:'Приоритет / порядок', type:'text', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      action: { label: 'Действие', icon: '⚙️', color: '#5cc9a7', group: 'Логика',
+        hint: 'шаг, операция',
+        fields: [
+          {label:'Что сделать', type:'textarea', value:''},
+          {label:'Детали / ограничения', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      decision: { label: 'Решение', icon: '⚖️', color: '#d98cc9', group: 'Логика',
+        hint: 'выбор из вариантов',
+        fields: [
+          {label:'Вопрос', type:'textarea', value:''},
+          {label:'Варианты', type:'textarea', value:''},
+          {label:'Выбор и причина', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      // --- данные ---
+      state: { label: 'Состояние', icon: '💾', color: '#7f8cff', group: 'Данные',
+        hint: 'переменные, данные',
+        fields: [
+          {label:'Данные', type:'textarea', value:''},
+          {label:'Тип', type:'text', value:''},
+          {label:'Начальное значение', type:'text', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      resource: { label: 'Ресурс', icon: '📦', color: '#9b8cf2', group: 'Данные',
+        hint: 'файл, таблица, материал',
+        fields: [
+          {label:'Что это', type:'textarea', value:''},
+          {label:'Где хранится', type:'text', value:''},
+          {label:'Формат / структура', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      constraint: { label: 'Ограничение', icon: '🚧', color: '#e06b6b', group: 'Данные',
+        hint: 'запрет, рамки',
+        fields: [
+          {label:'Ограничение', type:'textarea', value:''},
+          {label:'Причина', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      // --- прочее ---
+      context: { label: 'Контекст', icon: '📎', color: '#8a9bb5', group: 'Прочее',
+        hint: 'фон, вводные',
+        fields: [
+          {label:'Название', type:'text', value:''},
+          {label:'Содержимое', type:'textarea', value:''}
+        ], outputs:[{id:'out', label:'далее'}] },
+
+      note: { label: 'Заметка', icon: '📝', color: '#8a9099', group: 'Прочее',
+        hint: 'свободный текст',
+        fields: [{label:'Текст', type:'textarea', value:''}],
+        outputs:[{id:'out', label:'далее'}] },
+
+      custom: { label: 'Кастом', icon: '🔧', color: '#e07a9a', group: 'Прочее',
+        hint: 'свои поля',
+        fields: [{label:'Поле 1', type:'text', value:''}],
+        outputs:[{id:'out', label:'далее'}] }
     };
+
+    const NODE_GROUPS = ['Смысл', 'Структура', 'Логика', 'Данные', 'Прочее'];
+
+    function nodeTypeButtons(mode) {
+      // mode = 'add' (top menu) or a ctx action name ('add-node' / 'create-and-connect')
+      return NODE_GROUPS.map(group => {
+        const entries = Object.entries(NODE_TEMPLATES).filter(([, t]) => t.group === group);
+        if (!entries.length) return '';
+        const head = `<div class="ctx-title">${esc(group)}</div>`;
+        const btns = entries.map(([key, t]) => {
+          const attrs = mode === 'add'
+            ? `data-add-node="${key}"`
+            : `data-ctx-action="${mode}" data-node-type="${key}"`;
+          return `<button ${attrs}><span>${t.icon}</span>${esc(t.label)}<span class="hint">${esc(t.hint || '')}</span></button>`;
+        }).join('');
+        return head + btns;
+      }).join('');
+    }
 
     function makeNode(type, x, y) {
       const tpl = NODE_TEMPLATES[type] || NODE_TEMPLATES.custom;
@@ -928,9 +1050,11 @@
     function renderWorldTransform() {
       const c = state.schema.canvas;
       if (USE_CSS_ZOOM) {
-        // CSS zoom (instead of transform scale) keeps text/DOM crisp at high zoom
-        world.style.left = c.x + 'px';
-        world.style.top = c.y + 'px';
+        // CSS zoom keeps text/DOM crisp at high zoom.
+        // zoom also scales the element's own left/top offset, so divide them by zoom
+        // to keep canvas.x/y in screen pixels (consistent with screenToWorld()).
+        world.style.left = (c.x / c.zoom) + 'px';
+        world.style.top = (c.y / c.zoom) + 'px';
         world.style.zoom = c.zoom;
         world.style.transform = '';
       } else {
@@ -1152,7 +1276,7 @@
       input.addEventListener('mousedown', (e) => { e.stopPropagation(); selectNode(node.id); });
       input.addEventListener('focus', () => selectNode(node.id));
       input.addEventListener('keydown', (e) => e.stopPropagation());
-      input.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+      // let wheel bubble to canvas so zoom works over nodes too
       wrap.appendChild(input);
       return wrap;
     }
@@ -1187,7 +1311,7 @@
         return { x, y };
       }
       // Fallback
-      const w = 300;
+      const w = 340;
       const yBase = node.y + 30;
       if (isInput) return { x: node.x, y: yBase };
       const outIdx = Math.max(0, node.outputs.findIndex(o => o.id === portId));
@@ -1428,21 +1552,29 @@
     });
 
     canvasWrap.addEventListener('wheel', (e) => {
-      e.preventDefault();
       if (!state.schema) return;
+      e.preventDefault();
+      hideCtxMenu();
+
+      // normalize delta across devices / delta modes
+      let delta = e.deltaY;
+      if (e.deltaMode === 1) delta *= 16;      // lines
+      else if (e.deltaMode === 2) delta *= 100; // pages
+      const factor = clamp(Math.exp(-delta * 0.0016), 0.8, 1.25);
+
       const rect = canvasWrap.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
       const c = state.schema.canvas;
       const oldZoom = c.zoom;
-      const factor = e.deltaY < 0 ? 1.08 : 0.92;
-      const newZoom = clamp(oldZoom * factor, 0.25, 2.2);
+      const newZoom = clamp(oldZoom * factor, 0.25, 3);
+      if (newZoom === oldZoom) return;
+
       // zoom toward cursor
       c.x = mouseX - (mouseX - c.x) * (newZoom / oldZoom);
       c.y = mouseY - (mouseY - c.y) * (newZoom / oldZoom);
       c.zoom = newZoom;
       renderWorldTransform();
-      // don't mark dirty on every wheel tick too aggressively; debounce save
       markDirty();
     }, { passive: false });
 
@@ -1499,10 +1631,15 @@
 
     // -------------------- Export / Import --------------------
     function schemaToExport(schema) {
+      const legend = {};
+      for (const [key, t] of Object.entries(NODE_TEMPLATES)) {
+        legend[key] = { label: t.label, meaning: t.hint || t.label };
+      }
       // Clean copy for export
       return {
         format: 'plan-schemer/v1',
         exportedAt: new Date().toISOString(),
+        legend,
         schema: {
           id: schema.id,
           name: schema.name,
@@ -1512,6 +1649,7 @@
           nodes: schema.nodes.map(n => ({
             id: n.id,
             type: n.type,
+            typeLabel: (NODE_TEMPLATES[n.type] && NODE_TEMPLATES[n.type].label) || n.type,
             title: n.title,
             x: n.x,
             y: n.y,
@@ -1519,13 +1657,21 @@
             fields: n.fields.map(f => ({ id: f.id, label: f.label, kind: f.kind, value: f.value })),
             outputs: n.outputs.map(o => ({ id: o.id, label: o.label }))
           })),
-          edges: schema.edges.map(e => ({
-            id: e.id,
-            fromNode: e.fromNode,
-            fromPort: e.fromPort,
-            toNode: e.toNode,
-            toPort: e.toPort
-          }))
+          edges: schema.edges.map(e => {
+            const from = schema.nodes.find(n => n.id === e.fromNode);
+            const to = schema.nodes.find(n => n.id === e.toNode);
+            const out = from && (from.outputs || []).find(o => o.id === e.fromPort);
+            return {
+              id: e.id,
+              fromNode: e.fromNode,
+              fromTitle: from ? from.title : null,
+              fromPort: e.fromPort,
+              fromPortLabel: out ? out.label : null,
+              toNode: e.toNode,
+              toTitle: to ? to.title : null,
+              toPort: e.toPort
+            };
+          })
         }
       };
     }
@@ -1649,7 +1795,10 @@
       state.pendingConnectionDrop = null;
     }
 
+    let currentCtxX = 0, currentCtxY = 0;
+
     function showCtxMenu(x, y, html) {
+      currentCtxX = x; currentCtxY = y;
       ctxMenu.innerHTML = html;
       ctxMenu.classList.add('open');
       // position within viewport
@@ -1668,18 +1817,7 @@
     }
 
     function nodeTypeMenuHTML(title, action) {
-      const items = [
-        ['goal','🎯','Цель'],
-        ['condition','❓','Условие'],
-        ['action','⚙️','Действие'],
-        ['context','📦','Контекст'],
-        ['note','📝','Заметка'],
-        ['custom','🧩','Кастом']
-      ];
-      return `<div class="ctx-title">${esc(title)}</div>` +
-        items.map(([type, icon, label]) =>
-          `<button data-ctx-action="${esc(action)}" data-node-type="${type}"><span>${icon}</span>${label}</button>`
-        ).join('');
+      return `<div class="ctx-title">${esc(title)}</div>` + nodeTypeButtons(action);
     }
 
     function showCanvasMenu(clientX, clientY, worldX, worldY) {
@@ -1703,6 +1841,7 @@
       showCtxMenu(clientX, clientY, `
         <div class="ctx-title">Нода</div>
         <button data-ctx-action="dup-node"><span>⎘</span>Дублировать</button>
+        <button data-ctx-action="change-type-menu"><span>⇄</span>Сменить тип…</button>
         <button data-ctx-action="add-field"><span>＋</span>Добавить поле</button>
         <button data-ctx-action="add-output"><span>→</span>Добавить выход</button>
         <div class="ctx-sep"></div>
@@ -1760,6 +1899,15 @@
         return;
       }
       if (action === 'fit-view') { fitView(); return; }
+      if (action === 'change-type-menu' && nodeId) {
+        ctxMenu._targetNodeId = nodeId;
+        showCtxMenu(currentCtxX, currentCtxY, nodeTypeMenuHTML('Сменить тип', 'change-type'));
+        return;
+      }
+      if (action === 'change-type' && type && nodeId) {
+        changeNodeType(nodeId, type);
+        return;
+      }
       if (action === 'dup-node' && nodeId) { duplicateNode(nodeId); return; }
       if (action === 'add-field' && nodeId) { addField(nodeId); return; }
       if (action === 'add-output' && nodeId) { addOutput(nodeId); return; }
@@ -1770,6 +1918,19 @@
         markDirty(); renderEdges();
         return;
       }
+    }
+
+    function changeNodeType(nodeId, type) {
+      const node = nodeById(nodeId);
+      const tpl = NODE_TEMPLATES[type];
+      if (!node || !tpl) return;
+      node.type = type;
+      node.color = tpl.color;
+      if (!node.title || Object.values(NODE_TEMPLATES).some(t => t.label === node.title)) {
+        node.title = tpl.label;
+      }
+      markDirty();
+      renderNodes(); renderEdges(); updateEmptyState(); selectNode(nodeId);
     }
 
     function duplicateNode(nodeId) {
@@ -1797,8 +1958,8 @@
       for (const n of nodes) {
         minX = Math.min(minX, n.x);
         minY = Math.min(minY, n.y);
-        maxX = Math.max(maxX, n.x + 320);
-        maxY = Math.max(maxY, n.y + 220);
+        maxX = Math.max(maxX, n.x + 360);
+        maxY = Math.max(maxY, n.y + 260);
       }
       const rect = canvasWrap.getBoundingClientRect();
       const pad = 80;
@@ -1827,6 +1988,7 @@
       // Add node menu
       const addBtn = $('btnAddNodeMenu');
       const menu = $('addNodeMenu');
+      menu.innerHTML = nodeTypeButtons('add');
       addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         menu.classList.toggle('open');
