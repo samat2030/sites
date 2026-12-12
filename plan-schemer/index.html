@@ -234,8 +234,6 @@
     .world {
       position: absolute;
       top: 0; left: 0;
-      transform-origin: 0 0;
-      will-change: transform;
     }
     .edges-layer {
       position: absolute;
@@ -925,9 +923,24 @@
       updateEmptyState();
     }
 
+    const USE_CSS_ZOOM = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '1.5'));
+
     function renderWorldTransform() {
       const c = state.schema.canvas;
-      world.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.zoom})`;
+      if (USE_CSS_ZOOM) {
+        // CSS zoom (instead of transform scale) keeps text/DOM crisp at high zoom
+        world.style.left = c.x + 'px';
+        world.style.top = c.y + 'px';
+        world.style.zoom = c.zoom;
+        world.style.transform = '';
+      } else {
+        // Fallback for older browsers
+        world.style.left = '0px';
+        world.style.top = '0px';
+        world.style.zoom = '';
+        world.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.zoom})`;
+        world.style.transformOrigin = '0 0';
+      }
       const size = 28 * c.zoom;
       gridBg.style.backgroundSize = `${size}px ${size}px`;
       gridBg.style.backgroundPosition = `${c.x}px ${c.y}px`;
