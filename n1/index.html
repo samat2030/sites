@@ -1,0 +1,484 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Сценарий</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            overflow: hidden;
+        }
+
+        .layout {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 320px;
+            min-width: 320px;
+            padding: 20px;
+            background: #222;
+            color: white;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            margin-top: 0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 10px;
+            cursor: pointer;
+            border: 0;
+            border-radius: 5px;
+            background: #444;
+            color: white;
+        }
+
+        button:hover {
+            background: #666;
+        }
+
+        .progress {
+            margin-bottom: 20px;
+            color: #aaa;
+        }
+
+        .track {
+            margin-bottom: 12px;
+        }
+
+        .track-name {
+            font-size: 14px;
+        }
+
+        .panel audio {
+            width: 100%;
+            margin: 8px 0 18px;
+        }
+
+        .error {
+            color: #ff7777;
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .content {
+            flex: 1;
+            padding: 35px;
+            overflow-y: auto;
+        }
+
+        .story {
+            width: 100%;
+            max-width: 1000px;
+            margin: auto;
+            color: #888;
+            font-size: 19px;
+            line-height: 1.7;
+        }
+
+        .story > * {
+            display: block;
+            padding: 4px;
+            margin: 4px 0;
+            outline: 2px solid transparent;
+            border-radius: 5px;
+        }
+
+        .story > *.active {
+            outline-color: #2196f3;
+            background: rgba(33, 150, 243, 0.07);
+        }
+
+        .story > div {
+            color: #111;
+            font-weight: normal;
+        }
+
+        .story > div > span {
+            font-weight: bold;
+        }
+
+        .story p {
+            color: #777;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="layout">
+
+    <aside class="sidebar">
+        <h2>Управление</h2>
+
+        <div class="controls">
+            <button onclick="back()">Назад</button>
+            <button onclick="next()" style="width: 50%">Вперед</button>
+            <button onclick="reset()">Сброс</button>
+        </div>
+
+        <div class="progress" id="progress">0 / 0</div>
+
+        <hr>
+
+        <h2>Музыка</h2>
+
+        <div class="panel">
+
+            <div class="track">
+                <div class="track-name">Модный приговор</div>
+                <audio id="music1" src="zastavka-modnyj-prigovor.mp3" controls></audio>
+            </div>
+
+            <div class="track">
+                <div class="track-name">Sonic Youth - Kool thing</div>
+                <audio id="music2" src="Sonic Youth - Kool thing.mp3" controls></audio>
+            </div>
+
+            <div class="track">
+                <div class="track-name">GTA 6 - Flower In A Hurricane</div>
+                <audio id="music3" src="grand_theft_auto_6_06 - Flower In A Hurricane.mp3" controls></audio>
+            </div>
+
+            <div class="track">
+                <div class="track-name">Би-2 - Лайки</div>
+                <audio id="music4" src="Би-2 - Лайки.mp3" controls></audio>
+            </div>
+
+            <div class="track">
+                <div class="track-name">Король и Шут - Мёртвый анархист</div>
+                <audio id="music5" src="Король и Шут - Мёртвый Анархист (OST Король и Шут).mp3" controls></audio>
+            </div>
+
+            <div class="track">
+                <div class="track-name">В лесу родилась ёлочка</div>
+                <audio id="music6" src="deti-online.com_-_v-lesu-rodilas-elochka.mp3" controls></audio>
+            </div>
+
+        </div>
+
+        <div id="error" class="error"></div>
+    </aside>
+
+    <main class="content" id="content">
+
+        <div class="story" id="story">
+
+            <p>
+                Под мелодию из передачи «Модный приговор» на сцене появляется Снежинка, Снеговик и Белочка.
+            </p>
+
+            <div>
+                <span>Снежинка:</span>
+                Мода меняется каждый год: то лосины леопардовые носят, то лабутены, то джинсы в носки заправляют. Каждый год что-то новое! Везде, только не у нас. Дед Мороз как ходил в своей бархатистой красной шубе, так и ходит. Снегурочка как заплетала свою длинную косу, так и заплетает. Что за ретроградство? Это несовременно и скучно! Пора следовать модным тенденциям! Я объявляю конкурс Дедов Морозов!
+            </div>
+
+            <div>
+                <span>Снеговик:</span>
+                Ну зачем это всё? Нам и старый дед нравится...
+            </div>
+
+            <p>Снежинка «даёт в глаз» снеговику. Снеговик кричит.</p>
+
+            <div>
+                <span>Белочка:</span>
+                Что с тобой?
+            </div>
+
+            <div>
+                <span>Снеговик:</span>
+                Ничего. Снежинка в глаз попала.
+            </div>
+
+            <div>
+                <span>Снежинка:</span>
+                Первый кандидат Хипста-дед и Хипстурочка. Одеты по моде, хоть и не по погоде.
+            </div>
+
+            <p>
+                Под песню «Kool thing» Sonic Youth выходят Дед и Снегурочка, одетые, как хипстеры (обязательно в подвёрнутых джинсах). Танцуют.
+            </p>
+
+            <div>
+                <span>Белочка:</span>
+                Да у этих щиколотки отмёрзнут в нашей зиме. Они не то что до Устюга, до соседнего подъезда не дойдут!
+            </div>
+
+            <div>
+                <span>Снежинка:</span>
+                Следующие участники Дед оф Варкрафт и Снегеймочка.
+            </div>
+
+            <p>
+                Звучит музыка GTA 6, под неё выходит Дед в вытянутой и грязной футболке, непричесанный, с бутылкой газировки и пачкой чипсов, с ним Снегурочка в подобном же виде и с игровыми джойстиками в руках. Танцуют.
+            </p>
+
+            <div>
+                <span>Снеговик:</span>
+                Да вы что! Эти Дед со Снегуркой всю ночь за компьютером просидели, весь день отсыпаться будут.
+            </div>
+
+            <div>
+                <span>Снежинка:</span>
+                Следующие кандидаты на место Деда Мороза и Снегурочки — Блог Мороз и Селфурочка.
+            </div>
+
+            <p>
+                Звучит припев песни БИ-2 «Лайки», выходят Дед и Снегурочка в образе блогеров. Снегурочка непрестанно делает селфи, Дед — снимает всё вокруг. Танцуют.
+            </p>
+
+            <div>
+                <span>Белочка:</span>
+                Да они пока будут селфи с оленем делать, у них все подарки украдут!
+            </div>
+
+            <div>
+                <span>Снежинка:</span>
+                Следующая пара — Панк Мороз и СнегуРОКчка.
+            </div>
+
+            <p>
+                Звучит припев песни «Мёртвый анархист» группы «Король и Шут», под которую выходят Дед Мороз и Снегурочка в образах панк-рокеров. Танцуют.
+            </p>
+
+            <div>
+                <span>Снеговик:</span>
+                Ты сдурела, Снежинка? Они всех детей распугают. А подарки продадут, чтобы купить новые гитары... в лучшем случае, кхм.
+            </div>
+
+            <div>
+                <span>Снежинка:</span>
+                Вам вообще не угодишь! Последние кандидаты — Дед Мороз и Снегурочка традиционные. Устаревшая версия.
+            </div>
+
+            <p>
+                Под песню «В лесу родилась ёлочка» выходят Дед Мороз и Снегурочка в традиционных нарядах. С мешком подарков.
+            </p>
+
+            <div>
+                <span>Дед Мороз:</span>
+                Здравствуйте, ребята! С наступающим Новым годом! Я вам подарочки принёс.
+            </div>
+
+            <p>
+                Дед Мороз и Снегурочка вручают подарки всем присутствующим на сцене, потом подходят к Снежинке, протягивают ей свёрток.
+            </p>
+
+            <div>
+                <span>Снежинка:</span>
+                Я взятки не беру!
+            </div>
+
+            <div>
+                <span>Дед Мороз (Громким шёпотом, приставив ладонь к губам):</span>
+                Это 18-й айфон!
+            </div>
+
+            <div>
+                <span>Снежинка:</span>
+                У нас новый победитель!
+            </div>
+
+            <p>Общий танец.</p>
+
+        </div>
+    </main>
+
+</div>
+
+<script>
+    const story = document.getElementById("story");
+    const progress = document.getElementById("progress");
+    const error = document.getElementById("error");
+    const content = document.getElementById("content");
+
+    const audios = Array.from(document.querySelectorAll(".panel audio"));
+
+    // Формирование этапов:
+    // Каждый P — отдельный этап.
+    // Все следующие DIV до следующего P — один этап диалогов.
+
+    const steps = [];
+    let dialogues = [];
+
+    Array.from(story.children).forEach(element => {
+        if (element.tagName === "P") {
+            if (dialogues.length > 0) {
+                steps.push(dialogues);
+                dialogues = [];
+            }
+
+            steps.push([element]);
+        } else {
+            dialogues.push(element);
+        }
+    });
+
+    if (dialogues.length > 0) {
+        steps.push(dialogues);
+    }
+
+    let current = -1;
+    let playRequest = 0;
+
+    // Таймкоды в секундах
+    const musicStart = {
+        music1: 0,
+        music2: 0,
+        music3: 62,
+        music4: 25,
+        music5: 77,
+        music6: 0
+    };
+
+    function stopMusic() {
+        playRequest++;
+
+        audios.forEach(audio => {
+            audio.pause();
+
+            try {
+                audio.currentTime = 0;
+            } catch (e) {
+            }
+        });
+    }
+
+    async function playMusic(id) {
+        const request = ++playRequest;
+        const audio = document.getElementById(id);
+        const startTime = musicStart[id] ?? 0;
+
+        try {
+            audio.currentTime = startTime;
+
+            await audio.play();
+
+            if (request !== playRequest) {
+                audio.pause();
+            }
+
+        } catch (e) {
+            if (request === playRequest) {
+                error.textContent =
+                    "Ошибка: " + e.name + " — " + e.message;
+            }
+        }
+    }
+
+    function setMusic(id = null) {
+        stopMusic();
+        error.textContent = "";
+
+        if (id) {
+            playMusic(id);
+        }
+    }
+
+    function render() {
+        story.querySelectorAll(".active").forEach(element => {
+            element.classList.remove("active");
+        });
+
+        progress.textContent = (current + 1) + " / " + steps.length;
+
+        if (current >= 0) {
+            steps[current].forEach(element => {
+                element.classList.add("active");
+            });
+        }
+
+        switch (current) {
+            case -1:
+                setMusic();
+                break;
+
+            case 0:
+                setMusic("music1");
+                break;
+
+            case 4:
+                setMusic("music2");
+                break;
+
+            case 6:
+                setMusic("music3");
+                break;
+
+            case 8:
+                setMusic("music4");
+                break;
+
+            case 10:
+                setMusic("music5");
+                break;
+
+            case 12:
+                setMusic("music6");
+                break;
+
+            default:
+                setMusic();
+                break;
+        }
+
+        if (current >= 0) {
+            steps[current][0].scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+        } else {
+            content.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        }
+    }
+
+    function next() {
+        if (current >= steps.length - 1) return;
+
+        current++;
+        render();
+    }
+
+    function back() {
+        if (current <= -1) return;
+
+        current--;
+        render();
+    }
+
+    function reset() {
+        current = -1;
+        render();
+    }
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "ArrowRight") next();
+        if (event.key === "ArrowLeft") back();
+    });
+
+    render();
+</script>
+
+</body>
+</html>
